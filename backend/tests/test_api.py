@@ -12,7 +12,11 @@ from app.routers.discovery import get_apollo_client
 from app.services.apollo_client import ApolloClient
 
 
-def _build_test_client(apollo_orgs: list[dict]) -> TestClient:
+def _build_test_client(
+    apollo_orgs: list[dict],
+    enriched_orgs: list[dict] | None = None,
+    enrich_status_code: int = 200,
+) -> TestClient:
     engine = create_engine(
         "sqlite://",
         connect_args={"check_same_thread": False},
@@ -29,6 +33,11 @@ def _build_test_client(apollo_orgs: list[dict]) -> TestClient:
             db.close()
 
     def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith("/organizations/bulk_enrich"):
+            if enrich_status_code != 200:
+                return httpx.Response(enrich_status_code, json={"error": "Not authorized"})
+            return httpx.Response(200, json={"organizations": enriched_orgs or []})
+
         return httpx.Response(
             200,
             json={
@@ -118,3 +127,47 @@ def test_discovery_search_validates_required_fields() -> None:
         },
     )
     assert bad_range.status_code == 422
+
+
+def test_discovery_search_hydrates_from_bulk_enrich_and_handles_403() -> None:
+    search_payload = [
+        {
+            "id": "apollo-10",
+            "name": "Hydrated Corp",
+            "website_url": "https://hydrated.io",
+            "primary_domain": "hydrated.io",
+        }
+    ]
+    enriched_payload = [
+        {
+            "id": "apollo-10",
+            "name": "Hydrated Corp",
+            "primary_domain": "hydrated.io",
+            "industry": "Information Technology",
+            "city": "New York",
+            "country": "United States",
+            "estimated_num_employees": 85,
+        }
+    ]
+
+    hydrated_client = _build_test_client(search_payload, enriched_orgs=enriched_payload)
+    res = hydrated_client.post(
+        "/api/discovery/search",
+        json={"industry": "IT", "geography": "United States", "max_results": 5},
+    )
+    assert res.status_code == 200
+    company = res.json()["companies"][0]
+    assert company["industry"] == "Information Technology"
+    assert company["city"] == "New York"
+    assert company["country"] == "United States"
+    assert company["employee_count"] == 85
+
+    fallback_client = _build_test_client(search_payload, enrich_status_code=403)
+    res_fallback = fallback_client.post(
+        "/api/discovery/search",
+        json={"industry": "IT", "geography": "United States", "max_results": 5},
+    )
+    assert res_fallback.status_code == 200
+    fallback_company = res_fallback.json()["companies"][0]
+    assert fallback_company["company_name"] == "Hydrated Corp"
+    assert fallback_company["industry"] is None

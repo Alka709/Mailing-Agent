@@ -2,6 +2,7 @@
 
 from app.services.data_processor import (
     deduplicate_companies,
+    enrich_companies,
     extract_company_record,
     normalize_company_name,
     normalize_domain,
@@ -83,3 +84,35 @@ def test_deduplicate_companies_by_apollo_id_and_domain() -> None:
     cleaned = process_apollo_organizations(raw)
     assert [c.apollo_id for c in cleaned] == ["org-1", "org-3", "org-4"]
     assert len(deduplicate_companies(cleaned)) == 3
+
+
+def test_enrich_companies_hydrates_missing_firmographics() -> None:
+    cleaned = process_apollo_organizations(
+        [
+            {"id": "org-1", "name": "Alpha Inc", "primary_domain": "alpha.io"},
+            {"id": "org-2", "name": "Beta LLC"},
+        ]
+    )
+    enriched = enrich_companies(
+        cleaned,
+        {
+            "alpha.io": {
+                "id": "org-1",
+                "name": "Alpha Inc",
+                "primary_domain": "alpha.io",
+                "website_url": "https://alpha.io",
+                "industry": "Computer Software",
+                "city": "Austin",
+                "country": "United States",
+                "estimated_num_employees": 120,
+            }
+        },
+    )
+
+    assert enriched[0].industry == "Computer Software"
+    assert enriched[0].city == "Austin"
+    assert enriched[0].country == "United States"
+    assert enriched[0].employee_count == 120
+    assert enriched[0].website == "https://alpha.io"
+    assert enriched[1].industry is None
+    assert enriched[1].employee_count is None

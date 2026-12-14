@@ -144,3 +144,31 @@ def process_apollo_organizations(raw_organizations: list[dict[str, Any]]) -> lis
         if record is not None:
             cleaned.append(record)
     return deduplicate_companies(cleaned)
+
+
+def enrich_companies(
+    companies: list[CleanedCompany],
+    enriched_by_domain: dict[str, dict[str, Any]],
+) -> list[CleanedCompany]:
+    """Populate missing firmographic fields on CleanedCompany records from enriched payloads."""
+    if not enriched_by_domain:
+        return companies
+
+    for company in companies:
+        if not company.domain:
+            continue
+        raw_enriched = enriched_by_domain.get(company.domain)
+        if not raw_enriched:
+            continue
+        enriched_record = extract_company_record(raw_enriched)
+        if enriched_record is None:
+            continue
+
+        company.website = company.website or enriched_record.website
+        company.industry = company.industry or enriched_record.industry
+        company.city = company.city or enriched_record.city
+        company.country = company.country or enriched_record.country
+        if company.employee_count is None:
+            company.employee_count = enriched_record.employee_count
+
+    return companies

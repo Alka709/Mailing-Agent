@@ -93,3 +93,50 @@ def test_apollo_client_handles_empty_and_error_responses() -> None:
                 LeadDiscoveryRequest(industry="Software", geography="US", max_results=5)
             )
         assert exc_info.value.status_code == 401
+
+
+def test_apollo_client_bulk_enrich_batches_and_falls_back_on_403() -> None:
+    batch_sizes: list[int] = []
+
+    def enrich_handler(request: httpx.Request) -> httpx.Response:
+        assert request.url.path.endswith("/organizations/bulk_enrich")
+        import json
+
+        body = json.loads(request.content.decode("utf-8"))
+        domains = body["domains"]
+        batch_sizes.append(len(domains))
+        return httpx.Response(
+            200,
+            json={
+                "organizations": [
+                    {
+                        "id": f"id-{d}",
+                        "name": d,
+                        "primary_domain": d,
+                        "industry": "Software",
+                        "city": "San Francisco",
+                        "country": "United States",
+                        "estimated_num_employees": 50,
+                    }
+                    for d in domains
+                ]
+            },
+        )
+
+    with httpx.Client(transport=httpx.MockTransport(enrich_handler)) as http_client:
+        client = ApolloClient(api_key="test-key", http_client=http_client)
+        domains = [f"company{i}.com" for i in range(12)] + ["company0.com"]
+        enriched = client.enrich_organizations_by_domains(domains)
+
+    assert batch_sizes == [10, 2]
+    assert len(enriched) == 12
+    assert enriched["company0.com"]["industry"] == "Software"
+
+    def forbidden_handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(403, json={"error": "API_INACCESSIBLE"})
+
+    with httpx.Client(transport=httpx.MockTransport(forbidden_handler)) as http_client:
+        client = ApolloClient(api_key="restricted-key", http_client=http_client)
+        enriched_restricted = client.enrich_organizations_by_domains(["example.com"])
+
+    assert enriched_restricted == {}

@@ -10,7 +10,7 @@ from app.schemas import (
     SearchSummaryResponse,
 )
 from app.services.apollo_client import ApolloClient
-from app.services.data_processor import process_apollo_organizations
+from app.services.data_processor import enrich_companies, process_apollo_organizations
 
 
 def run_lead_discovery(
@@ -29,6 +29,12 @@ def run_lead_discovery(
 
     raw_count = len(apollo_result.organizations)
     cleaned_companies = process_apollo_organizations(apollo_result.organizations)
+
+    domains_to_enrich = [company.domain for company in cleaned_companies if company.domain]
+    if domains_to_enrich:
+        enriched_by_domain = apollo_client.enrich_organizations_by_domains(domains_to_enrich)
+        cleaned_companies = enrich_companies(cleaned_companies, enriched_by_domain)
+
     status = "completed" if cleaned_companies else "empty"
 
     search_record, persisted_companies = lead_repository.save_discovery_run(

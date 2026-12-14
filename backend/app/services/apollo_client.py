@@ -1,14 +1,19 @@
 """Apollo.io Organization Search API client."""
 
 from dataclasses import dataclass
+import logging
 import time
 from typing import Any, Optional
 
 import httpx
 
 from app.schemas import LeadDiscoveryRequest
+from app.services.data_processor import normalize_domain
+
+logger = logging.getLogger(__name__)
 
 MAX_APOLLO_PER_PAGE = 100
+MAX_APOLLO_ENRICH_BATCH_SIZE = 10
 
 
 class ApolloConfigurationError(RuntimeError):
@@ -84,7 +89,9 @@ class ApolloClient:
         if not api_key or not api_key.strip():
             raise ApolloConfigurationError("APOLLO_API_KEY environment variable is not set.")
         self._api_key = api_key.strip()
-        self._endpoint = f"{base_url.rstrip('/')}/mixed_companies/search"
+        base = base_url.rstrip("/")
+        self._endpoint = f"{base}/mixed_companies/search"
+        self._bulk_enrich_endpoint = f"{base}/organizations/bulk_enrich"
         self._timeout = timeout_seconds
         self._max_rate_limit_retries = max_rate_limit_retries
         self._external_client = http_client
@@ -97,17 +104,18 @@ class ApolloClient:
             "Cache-Control": "no-cache",
         }
 
-    def _post_page(
+    def _post_json(
         self,
         client: httpx.Client,
+        endpoint: str,
         payload: dict[str, Any],
     ) -> dict[str, Any]:
-        """Execute a single Apollo search page request with rate-limit retry handling."""
+        """Execute a POST JSON request to Apollo with rate-limit retry and error handling."""
         attempts = 0
         while True:
             try:
                 response = client.post(
-                    self._endpoint,
+                    endpoint,
                     headers=self._headers(),
                     json=payload,
                 )
@@ -130,8 +138,9 @@ class ApolloClient:
                 )
 
             if response.status_code in (401, 403):
+                detail = self._extract_error_detail(response)
                 raise ApolloAPIError(
-                    "Apollo API authentication or plan authorization failed. Verify APOLLO_API_KEY.",
+                    f"Apollo API authentication or plan authorization failed: {detail}",
                     status_code=response.status_code,
                 )
 
@@ -180,7 +189,7 @@ class ApolloClient:
                 per_page = min(MAX_APOLLO_PER_PAGE, remaining)
                 payload = build_apollo_search_payload(filters, page=page, per_page=per_page)
 
-                data = self._post_page(client, payload)
+                data = self._post_json(client, self._endpoint, payload)
                 pages_fetched += 1
 
                 orgs = data.get("organizations")
@@ -207,6 +216,62 @@ class ApolloClient:
                 pages_fetched=pages_fetched,
                 total_entries=total_entries,
             )
+
+        if self._external_client is not None:
+            return _run_with_client(self._external_client)
+
+        with httpx.Client(timeout=self._timeout) as client:
+            return _run_with_client(client)
+
+    def enrich_organizations_by_domains(self, domains: list[str]) -> dict[str, dict[str, Any]]:
+        """Hydrate missing firmographics via Apollo bulk_enrich in batches of 10 domains.
+
+        If the configured API key lacks access to organizations/bulk_enrich (e.g. HTTP 403)
+        or enrichment encounters a transient limit, logs a warning and returns collected
+        enrichments so discovery search continues uninterrupted.
+        """
+        unique_domains: list[str] = []
+        seen: set[str] = set()
+        for raw_domain in domains:
+            normalized = normalize_domain(raw_domain)
+            if normalized and normalized not in seen:
+                seen.add(normalized)
+                unique_domains.append(normalized)
+
+        if not unique_domains:
+            return {}
+
+        enriched_by_domain: dict[str, dict[str, Any]] = {}
+
+        def _run_with_client(client: httpx.Client) -> dict[str, dict[str, Any]]:
+            for idx in range(0, len(unique_domains), MAX_APOLLO_ENRICH_BATCH_SIZE):
+                batch = unique_domains[idx : idx + MAX_APOLLO_ENRICH_BATCH_SIZE]
+                try:
+                    data = self._post_json(
+                        client,
+                        self._bulk_enrich_endpoint,
+                        {"domains": batch},
+                    )
+                except (ApolloAPIError, ApolloRateLimitError) as exc:
+                    logger.warning("Apollo bulk_enrich skipped: %s", exc)
+                    break
+
+                orgs = data.get("organizations")
+                if not isinstance(orgs, list):
+                    continue
+
+                for org in orgs:
+                    if not isinstance(org, dict):
+                        continue
+                    domain_key = (
+                        normalize_domain(org.get("primary_domain"))
+                        or normalize_domain(org.get("domain"))
+                        or normalize_domain(org.get("website_url"))
+                    )
+                    if domain_key and domain_key not in enriched_by_domain:
+                        enriched_by_domain[domain_key] = org
+
+            return enriched_by_domain
 
         if self._external_client is not None:
             return _run_with_client(self._external_client)

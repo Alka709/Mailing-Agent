@@ -107,6 +107,7 @@ class SearchSummaryResponse(BaseModel):
     status: str
     created_at: datetime
     fetched_raw_count: int
+    filtered_out_count: int = 0
     deduplicated_count: int
     pages_fetched: int
 

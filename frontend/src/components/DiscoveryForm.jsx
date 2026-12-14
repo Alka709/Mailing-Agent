@@ -1,5 +1,41 @@
 import { useState } from "react";
 
+const INDUSTRY_SUGGESTIONS = [
+  "Computer Software",
+  "Information Technology & Services",
+  "Financial Services",
+  "Internet",
+  "Marketing & Advertising",
+  "Hospital & Health Care",
+  "Health, Wellness & Fitness",
+  "Management Consulting",
+  "Human Resources",
+  "E-Learning",
+  "Computer & Network Security",
+  "Real Estate",
+  "Retail",
+  "Telecommunications",
+  "Biotechnology",
+  "Logistics & Supply Chain",
+  "Banking",
+  "Insurance",
+  "Automotive",
+  "Construction",
+];
+
+const GEOGRAPHY_SUGGESTIONS = [
+  "United States",
+  "United Kingdom",
+  "Canada",
+  "Germany",
+  "India",
+  "Australia",
+  "Singapore",
+  "France",
+  "Netherlands",
+  "United Arab Emirates",
+];
+
 const EMPLOYEE_PRESETS = [
   { label: "Any size", value: "" },
   { label: "1 – 10", value: "1-10", min: "1", max: "10" },
@@ -123,12 +159,18 @@ export default function DiscoveryForm({ onSubmit, isLoading }) {
           <input
             id="industry"
             type="text"
+            list="industry-options"
             placeholder="e.g. Computer Software, FinTech"
             value={industry}
             onChange={(e) => setIndustry(e.target.value)}
             disabled={isLoading}
             required
           />
+          <datalist id="industry-options">
+            {INDUSTRY_SUGGESTIONS.map((item) => (
+              <option key={item} value={item} />
+            ))}
+          </datalist>
         </div>
 
         <div className="form-field">
@@ -138,12 +180,18 @@ export default function DiscoveryForm({ onSubmit, isLoading }) {
           <input
             id="geography"
             type="text"
+            list="geography-options"
             placeholder="e.g. United States, California"
             value={geography}
             onChange={(e) => setGeography(e.target.value)}
             disabled={isLoading}
             required
           />
+          <datalist id="geography-options">
+            {GEOGRAPHY_SUGGESTIONS.map((item) => (
+              <option key={item} value={item} />
+            ))}
+          </datalist>
         </div>
 
         <div className="form-field">

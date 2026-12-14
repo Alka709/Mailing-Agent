@@ -9,6 +9,7 @@ from app.services.apollo_client import (
     ApolloClient,
     ApolloRateLimitError,
     build_apollo_search_payload,
+    resolve_industry_filters,
 )
 
 
@@ -27,7 +28,14 @@ def test_build_apollo_search_payload() -> None:
     assert payload["page"] == 1
     assert payload["organization_locations"] == ["United States", "Canada"]
     assert payload["organization_num_employees_ranges"] == ["11,200"]
-    assert payload["q_organization_keyword_tags"] == ["Computer Software", "saas", "analytics"]
+    assert payload["organization_industries"] == ["computer software"]
+    assert payload["q_organization_keyword_tags"] == ["saas", "analytics"]
+
+
+def test_resolve_industry_filters_aliases_and_fallback() -> None:
+    industries, keywords = resolve_industry_filters(["FinTech", "Custom Niche"])
+    assert industries == ["financial services", "computer software"]
+    assert keywords == ["fintech", "Custom Niche"]
 
 
 def test_apollo_client_pagination_respects_max_results() -> None:

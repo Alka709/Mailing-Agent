@@ -8,6 +8,25 @@ from urllib.parse import urlparse
 
 _WHITESPACE_RE = re.compile(r"\s+")
 _DOMAIN_LABEL_RE = re.compile(r"^[a-z0-9.-]+\.[a-z]{2,}$")
+_IP_LIKE_HOST_RE = re.compile(r"^\d{1,3}(?:\.\d{1,3}){3}$")
+
+BLOCKED_PROFILE_DOMAINS: set[str] = {
+    "angel.co",
+    "bloomberg.com",
+    "crunchbase.com",
+    "facebook.com",
+    "glassdoor.com",
+    "instagram.com",
+    "linkedin.com",
+    "twitter.com",
+    "wellfound.com",
+    "wikipedia.org",
+    "x.com",
+    "youtube.com",
+}
+NON_COMMERCIAL_TLDS: tuple[str, ...] = (".edu", ".gov", ".mil")
+EDUCATIONAL_SIC_PREFIXES: tuple[str, ...] = ("82",)
+EDUCATIONAL_INDUSTRY_KEYWORDS: tuple[str, ...] = ("education", "e-learning", "edtech", "university", "school", "government")
 
 
 @dataclass(slots=True)
@@ -134,6 +153,69 @@ def deduplicate_companies(companies: list[CleanedCompany]) -> list[CleanedCompan
         unique.append(company)
 
     return unique
+
+
+def _is_blocked_domain(domain: str) -> bool:
+    """Return True for social profiles, directory domains, or IP-like hosts."""
+    if _IP_LIKE_HOST_RE.match(domain):
+        return True
+    return any(domain == blocked or domain.endswith(f".{blocked}") for blocked in BLOCKED_PROFILE_DOMAINS)
+
+
+def _has_educational_sic(raw_org: Optional[dict[str, Any]]) -> bool:
+    """Return True when Apollo tags the organization strictly with educational SIC codes (82xx)."""
+    if not isinstance(raw_org, dict):
+        return False
+    sic_codes = raw_org.get("sic_codes")
+    if not isinstance(sic_codes, list) or not sic_codes:
+        return False
+    cleaned_codes = [str(code).strip() for code in sic_codes if str(code).strip()]
+    return bool(cleaned_codes) and all(code.startswith(EDUCATIONAL_SIC_PREFIXES) for code in cleaned_codes)
+
+
+def should_exclude_educational(industry_query: str) -> bool:
+    """Exclude educational/government records unless the user explicitly searched that sector."""
+    lowered = industry_query.strip().lower()
+    return not any(token in lowered for token in EDUCATIONAL_INDUSTRY_KEYWORDS)
+
+
+def is_valid_company(
+    company: CleanedCompany,
+    raw_org: Optional[dict[str, Any]] = None,
+    *,
+    exclude_educational: bool = True,
+) -> bool:
+    """Validate that a discovered organization is an actionable company record."""
+    if not company.domain or _is_blocked_domain(company.domain):
+        return False
+    if exclude_educational:
+        if company.domain.endswith(NON_COMMERCIAL_TLDS):
+            return False
+        if _has_educational_sic(raw_org):
+            return False
+    return True
+
+
+def filter_and_process_organizations(
+    raw_organizations: list[dict[str, Any]],
+    *,
+    exclude_educational: bool = True,
+) -> tuple[list[CleanedCompany], int]:
+    """Extract, validate, normalize, and deduplicate Apollo organizations.
+
+    Returns (valid_deduplicated_companies, filtered_out_count).
+    """
+    valid_records: list[CleanedCompany] = []
+    filtered_out_count = 0
+
+    for raw_org in raw_organizations:
+        record = extract_company_record(raw_org)
+        if record is None or not is_valid_company(record, raw_org, exclude_educational=exclude_educational):
+            filtered_out_count += 1
+            continue
+        valid_records.append(record)
+
+    return deduplicate_companies(valid_records), filtered_out_count
 
 
 def process_apollo_organizations(raw_organizations: list[dict[str, Any]]) -> list[CleanedCompany]:

@@ -43,6 +43,10 @@ export default function SearchSummary({ summary }) {
           <span className="stat-value">{summary.fetched_raw_count}</span>
         </div>
         <div className="stat-item">
+          <span className="stat-label">Filtered Out</span>
+          <span className="stat-value">{summary.filtered_out_count ?? 0}</span>
+        </div>
+        <div className="stat-item">
           <span className="stat-label">Deduplicated</span>
           <span className="stat-value">{summary.deduplicated_count}</span>
         </div>

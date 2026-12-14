@@ -10,7 +10,11 @@ from app.schemas import (
     SearchSummaryResponse,
 )
 from app.services.apollo_client import ApolloClient
-from app.services.data_processor import enrich_companies, process_apollo_organizations
+from app.services.data_processor import (
+    enrich_companies,
+    filter_and_process_organizations,
+    should_exclude_educational,
+)
 
 
 def run_lead_discovery(
@@ -28,7 +32,11 @@ def run_lead_discovery(
         raise
 
     raw_count = len(apollo_result.organizations)
-    cleaned_companies = process_apollo_organizations(apollo_result.organizations)
+    exclude_educational = should_exclude_educational(filters.industry)
+    cleaned_companies, filtered_out_count = filter_and_process_organizations(
+        apollo_result.organizations,
+        exclude_educational=exclude_educational,
+    )
 
     domains_to_enrich = [company.domain for company in cleaned_companies if company.domain]
     if domains_to_enrich:
@@ -51,6 +59,7 @@ def run_lead_discovery(
         status=search_record.status,
         created_at=search_record.created_at,
         fetched_raw_count=raw_count,
+        filtered_out_count=filtered_out_count,
         deduplicated_count=len(cleaned_companies),
         pages_fetched=apollo_result.pages_fetched,
     )

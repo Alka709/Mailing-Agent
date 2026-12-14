@@ -4,9 +4,11 @@ from app.services.data_processor import (
     deduplicate_companies,
     enrich_companies,
     extract_company_record,
+    filter_and_process_organizations,
     normalize_company_name,
     normalize_domain,
     process_apollo_organizations,
+    should_exclude_educational,
 )
 
 
@@ -116,3 +118,23 @@ def test_enrich_companies_hydrates_missing_firmographics() -> None:
     assert enriched[0].website == "https://alpha.io"
     assert enriched[1].industry is None
     assert enriched[1].employee_count is None
+
+
+def test_filter_and_process_organizations_drops_invalid_leads() -> None:
+    raw = [
+        {"id": "valid-1", "name": "CloudEagle", "primary_domain": "cloudeagle.ai", "sic_codes": ["7372"]},
+        {"id": "stub-no-domain", "name": "AI Evolution"},
+        {"id": "social-1", "name": "Social Wrapper", "website_url": "https://www.linkedin.com/company/x"},
+        {"id": "edu-1", "name": "freeCodeCamp", "primary_domain": "freecodecamp.org", "sic_codes": ["8299"]},
+        {"id": "edu-2", "name": "State Univ", "primary_domain": "state.edu"},
+    ]
+
+    cleaned, filtered_out = filter_and_process_organizations(raw, exclude_educational=True)
+    assert [c.apollo_id for c in cleaned] == ["valid-1"]
+    assert filtered_out == 4
+
+    assert should_exclude_educational("Computer Software") is True
+    assert should_exclude_educational("E-Learning") is False
+    cleaned_edu, filtered_edu = filter_and_process_organizations(raw, exclude_educational=False)
+    assert [c.apollo_id for c in cleaned_edu] == ["valid-1", "edu-1", "edu-2"]
+    assert filtered_edu == 2

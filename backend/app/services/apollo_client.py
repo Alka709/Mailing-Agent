@@ -15,6 +15,102 @@ logger = logging.getLogger(__name__)
 MAX_APOLLO_PER_PAGE = 100
 MAX_APOLLO_ENRICH_BATCH_SIZE = 10
 
+# Canonical Apollo organization_industries values (exact lowercase strings)
+APOLLO_INDUSTRY_TAXONOMY: set[str] = {
+    "accounting",
+    "advertising services",
+    "automotive",
+    "banking",
+    "biotechnology",
+    "computer & network security",
+    "computer software",
+    "construction",
+    "consumer electronics",
+    "e-learning",
+    "education management",
+    "financial services",
+    "food & beverages",
+    "government administration",
+    "health, wellness & fitness",
+    "higher education",
+    "hospital & health care",
+    "hospitality",
+    "human resources",
+    "information technology & services",
+    "insurance",
+    "internet",
+    "legal services",
+    "logistics & supply chain",
+    "management consulting",
+    "marketing & advertising",
+    "mechanical or industrial engineering",
+    "media production",
+    "medical devices",
+    "pharmaceuticals",
+    "real estate",
+    "renewables & environment",
+    "retail",
+    "staffing & recruiting",
+    "telecommunications",
+    "transportation/trucking/railroad",
+}
+
+# Maps common user-entered industry shorthands -> (organization_industries, extra_keyword_tags)
+APOLLO_INDUSTRY_ALIASES: dict[str, tuple[list[str], list[str]]] = {
+    "software": (["computer software"], []),
+    "saas": (["computer software"], ["saas"]),
+    "b2b saas": (["computer software"], ["saas", "b2b"]),
+    "ai": (["computer software"], ["artificial intelligence"]),
+    "artificial intelligence": (["computer software"], ["artificial intelligence"]),
+    "it": (["information technology & services"], []),
+    "information technology": (["information technology & services"], []),
+    "information technology and services": (["information technology & services"], []),
+    "fintech": (["financial services", "computer software"], ["fintech"]),
+    "finance": (["financial services"], []),
+    "healthcare": (["hospital & health care"], []),
+    "health care": (["hospital & health care"], []),
+    "healthtech": (["hospital & health care", "computer software"], ["healthtech"]),
+    "ecommerce": (["internet", "retail"], ["ecommerce"]),
+    "e-commerce": (["internet", "retail"], ["ecommerce"]),
+    "cybersecurity": (["computer & network security"], []),
+    "cyber security": (["computer & network security"], []),
+    "marketing": (["marketing & advertising"], []),
+    "consulting": (["management consulting"], []),
+    "hr": (["human resources"], []),
+    "recruiting": (["staffing & recruiting"], []),
+    "edtech": (["e-learning"], ["edtech"]),
+    "education": (["education management", "e-learning"], []),
+    "logistics": (["logistics & supply chain"], []),
+    "telecom": (["telecommunications"], []),
+}
+
+
+def resolve_industry_filters(industries: list[str]) -> tuple[list[str], list[str]]:
+    """Resolve user industry terms into Apollo organization_industries and fallback keywords."""
+    resolved_industries: list[str] = []
+    fallback_keywords: list[str] = []
+
+    def _append_unique(target: list[str], items: list[str]) -> None:
+        for item in items:
+            if item not in target:
+                target.append(item)
+
+    for raw_term in industries:
+        lowered = raw_term.strip().lower()
+        if not lowered:
+            continue
+        if lowered in APOLLO_INDUSTRY_ALIASES:
+            mapped_industries, extra_tags = APOLLO_INDUSTRY_ALIASES[lowered]
+            _append_unique(resolved_industries, mapped_industries)
+            _append_unique(fallback_keywords, extra_tags)
+        elif lowered in APOLLO_INDUSTRY_TAXONOMY:
+            _append_unique(resolved_industries, [lowered])
+        else:
+            # Unmapped custom industry terms stay in keyword tags so search does not return 0.
+            _append_unique(fallback_keywords, [raw_term.strip()])
+
+    return resolved_industries, fallback_keywords
+
 
 class ApolloConfigurationError(RuntimeError):
     """Raised when Apollo API credentials are missing or invalidly configured."""
@@ -59,10 +155,12 @@ def build_apollo_search_payload(
         "organization_locations": filters.parsed_locations(),
     }
 
-    # Combine industry and optional company keywords into Apollo keyword tags,
-    # and also pass lowercase industry strings if provided.
+    organization_industries, industry_keywords = resolve_industry_filters(filters.parsed_industries())
+    if organization_industries:
+        payload["organization_industries"] = organization_industries
+
     keyword_tags: list[str] = []
-    for term in filters.parsed_industries() + filters.parsed_keywords():
+    for term in industry_keywords + filters.parsed_keywords():
         if term not in keyword_tags:
             keyword_tags.append(term)
     if keyword_tags:

@@ -171,3 +171,23 @@ def test_discovery_search_hydrates_from_bulk_enrich_and_handles_403() -> None:
     fallback_company = res_fallback.json()["companies"][0]
     assert fallback_company["company_name"] == "Hydrated Corp"
     assert fallback_company["industry"] is None
+
+
+def test_discovery_search_filters_stub_and_educational_records() -> None:
+    client = _build_test_client(
+        [
+            {"id": "valid-1", "name": "Weekday AI", "primary_domain": "weekday.works", "sic_codes": ["7372"]},
+            {"id": "stub-1", "name": "AI Evolution"},
+            {"id": "edu-1", "name": "freeCodeCamp", "primary_domain": "freecodecamp.org", "sic_codes": ["8299"]},
+        ]
+    )
+    res = client.post(
+        "/api/discovery/search",
+        json={"industry": "Computer Software", "geography": "United States", "max_results": 10},
+    )
+    assert res.status_code == 200
+    body = res.json()
+    assert body["search"]["fetched_raw_count"] == 3
+    assert body["search"]["filtered_out_count"] == 2
+    assert body["search"]["result_count"] == 1
+    assert [c["company_name"] for c in body["companies"]] == ["Weekday AI"]

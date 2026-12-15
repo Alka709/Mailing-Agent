@@ -1,75 +1,42 @@
-import { useEffect, useState } from "react";
-import { fetchDiscoveredCompanies, runLeadDiscovery } from "./api/discoveryApi";
-import CompaniesTable from "./components/CompaniesTable";
-import DiscoveryForm from "./components/DiscoveryForm";
-import SearchSummary from "./components/SearchSummary";
+import { useState } from "react";
+import LeadDiscoveryPage from "./components/LeadDiscoveryPage";
+import ResearchAgentPage from "./components/research/ResearchAgentPage";
+
+const NAV_ITEMS = [
+  { id: "discovery", label: "Lead Discovery" },
+  { id: "research", label: "Research Agent" },
+];
 
 export default function App() {
-  const [companies, setCompanies] = useState([]);
-  const [searchSummary, setSearchSummary] = useState(null);
-  const [isLoading, setIsLoading] = useState(false);
-  const [errorMessage, setErrorMessage] = useState("");
-  const [hasSearched, setHasSearched] = useState(false);
-
-  useEffect(() => {
-    let cancelled = false;
-    async function loadExistingCompanies() {
-      try {
-        const existing = await fetchDiscoveredCompanies(50);
-        if (!cancelled && Array.isArray(existing) && existing.length > 0) {
-          setCompanies(existing);
-        }
-      } catch {
-        // Ignore initial load failure so user can still submit searches or see API errors on action
-      }
-    }
-    loadExistingCompanies();
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  async function handleSearch(filters) {
-    setIsLoading(true);
-    setErrorMessage("");
-    setHasSearched(true);
-    try {
-      const result = await runLeadDiscovery(filters);
-      setSearchSummary(result.search);
-      setCompanies(result.companies || []);
-    } catch (error) {
-      setErrorMessage(error.message || "An unexpected error occurred while searching.");
-    } finally {
-      setIsLoading(false);
-    }
-  }
+  const [activePage, setActivePage] = useState("discovery");
 
   return (
-    <div className="app-shell">
-      <header className="app-header">
-        <div>
-          <span className="eyebrow">Jarvis Outbound Pipeline</span>
-          <h1>Lead Discovery Agent</h1>
+    <div className="dashboard-layout">
+      <aside className="sidebar" aria-label="Primary navigation">
+        <div className="sidebar-brand">
+          <span className="eyebrow">Jarvis AI</span>
+          <div className="brand-title">Outbound Suite</div>
         </div>
-      </header>
 
-      <main className="main-content">
-        <DiscoveryForm onSubmit={handleSearch} isLoading={isLoading} />
+        <nav className="sidebar-nav">
+          {NAV_ITEMS.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              className={`nav-item ${activePage === item.id ? "active" : ""}`}
+              onClick={() => setActivePage(item.id)}
+            >
+              {item.label}
+            </button>
+          ))}
+        </nav>
+      </aside>
 
-        {errorMessage && (
-          <div className="alert alert-error" role="alert">
-            <strong>Discovery failed:</strong> {errorMessage}
-          </div>
-        )}
-
-        <SearchSummary summary={searchSummary} />
-
-        <CompaniesTable
-          companies={companies}
-          hasSearched={hasSearched}
-          isLoading={isLoading}
-        />
-      </main>
+      <div className="workspace-content">
+        <div className="app-shell">
+          {activePage === "discovery" ? <LeadDiscoveryPage /> : <ResearchAgentPage />}
+        </div>
+      </div>
     </div>
   );
 }

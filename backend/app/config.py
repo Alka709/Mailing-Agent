@@ -30,6 +30,16 @@ class Settings(BaseSettings):
 
     apollo_api_key: str = ""
     openai_api_key: Optional[str] = None
+    openai_model: str = "gpt-4o-mini"
+    gemini_api_key: Optional[str] = None
+    gemini_model: str = "gemini-2.5-flash"
+    llm_provider: str = "openai"
+    tavily_api_key: Optional[str] = None
+    firecrawl_api_key: Optional[str] = None
+    firecrawl_base_url: str = "https://api.firecrawl.dev/v2"
+    firecrawl_page_limit: int = 8
+    tavily_base_url: str = "https://api.tavily.com"
+    research_timeout_seconds: float = 45.0
     database_url: str = ""
     apollo_base_url: str = "https://api.apollo.io/api/v1"
     apollo_timeout_seconds: float = 30.0

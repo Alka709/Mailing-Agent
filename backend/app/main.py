@@ -4,6 +4,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import get_settings
+from app.research.router import router as research_router
 from app.routers.discovery import router as discovery_router
 
 
@@ -12,9 +13,9 @@ def create_app() -> FastAPI:
     settings = get_settings()
 
     application = FastAPI(
-        title="Jarvis Lead Discovery API",
-        version="0.1.0",
-        description="Structured B2B lead discovery powered by Apollo.io and Supabase PostgreSQL.",
+        title="Jarvis Outbound Intelligence API",
+        version="0.2.0",
+        description="Structured Lead Discovery and Deep Company Research for Jarvis.",
     )
 
     application.add_middleware(
@@ -26,6 +27,7 @@ def create_app() -> FastAPI:
     )
 
     application.include_router(discovery_router)
+    application.include_router(research_router)
 
     @application.get("/health", tags=["Health"])
     def health_check() -> dict[str, str]:

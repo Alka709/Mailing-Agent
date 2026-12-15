@@ -7,7 +7,8 @@ from sqlalchemy import engine_from_config, pool
 
 from app.config import get_settings
 from app.database import Base
-from app import models  # noqa: F401  Ensure all ORM models are registered on Base.metadata
+from app import models  # noqa: F401  Ensure Lead Discovery ORM models are registered
+from app.research import models as research_models  # noqa: F401  Ensure Research Agent ORM models are registered
 
 config = context.config
 

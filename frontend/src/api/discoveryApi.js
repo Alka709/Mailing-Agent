@@ -37,3 +37,44 @@ export async function fetchDiscoveredCompanies(limit = 100) {
   }
   return response.json();
 }
+
+export async function discoverCompanyContacts(payload) {
+  const response = await fetch(`${API_BASE_URL}/api/discovery/contacts/search`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(payload),
+  });
+  if (!response.ok) {
+    throw new Error(await parseErrorResponse(response));
+  }
+  return response.json();
+}
+
+export async function fetchCompanyContacts(companyIds = []) {
+  const params = new URLSearchParams();
+  for (const id of companyIds) {
+    params.append("company_ids", id);
+  }
+  const query = params.toString() ? `?${params.toString()}` : "";
+  const response = await fetch(`${API_BASE_URL}/api/discovery/contacts${query}`);
+  if (!response.ok) {
+    throw new Error(await parseErrorResponse(response));
+  }
+  return response.json();
+}
+
+export async function updateContactSelection(contactId, isSelected) {
+  const response = await fetch(`${API_BASE_URL}/api/discovery/contacts/${contactId}/selection`, {
+    method: "PATCH",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ is_selected: isSelected }),
+  });
+  if (!response.ok) {
+    throw new Error(await parseErrorResponse(response));
+  }
+  return response.json();
+}

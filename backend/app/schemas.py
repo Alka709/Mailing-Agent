@@ -129,3 +129,78 @@ class DiscoverySearchHistoryItem(BaseModel):
     created_at: datetime
 
     model_config = ConfigDict(from_attributes=True)
+
+
+class ContactDiscoveryRequest(BaseModel):
+    """Structured filters for discovering contacts at selected companies."""
+
+    company_ids: list[UUID] = Field(..., min_length=1, max_length=100)
+    target_job_titles: Optional[str] = Field(default=None, max_length=500)
+    departments: Optional[list[str]] = Field(default=None, max_length=20)
+    seniority_levels: Optional[list[str]] = Field(default=None, max_length=10)
+    max_contacts_per_company: int = Field(default=5, ge=1, le=25)
+
+    def parsed_job_titles(self) -> list[str]:
+        return _split_csv(self.target_job_titles)
+
+    def parsed_departments(self) -> list[str]:
+        if not self.departments:
+            return []
+        return [item.strip().lower() for item in self.departments if item and item.strip()]
+
+    def parsed_seniorities(self) -> list[str]:
+        if not self.seniority_levels:
+            return []
+        return [item.strip().lower() for item in self.seniority_levels if item and item.strip()]
+
+
+class ContactEmailResponse(BaseModel):
+    """Serialized contact_emails record."""
+
+    id: UUID
+    email: str
+    email_type: Optional[str] = None
+    verification_status: str
+    confidence: Optional[int] = None
+    provenance: Optional[dict[str, Any]] = None
+    last_verified_at: Optional[datetime] = None
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class CompanyContactResponse(BaseModel):
+    """Serialized company_contacts record with email entries."""
+
+    id: UUID
+    company_id: UUID
+    full_name: Optional[str] = None
+    job_title: Optional[str] = None
+    department: Optional[str] = None
+    seniority: Optional[str] = None
+    is_selected: bool = False
+    created_at: datetime
+    emails: list[ContactEmailResponse] = Field(default_factory=list)
+
+
+class CompanyContactsResultResponse(BaseModel):
+    """Per-company contact discovery result."""
+
+    company_id: UUID
+    company_name: str
+    domain: Optional[str] = None
+    status: str
+    error_message: Optional[str] = None
+    contacts: list[CompanyContactResponse] = Field(default_factory=list)
+
+
+class ContactDiscoveryResponse(BaseModel):
+    """Aggregated response across selected companies."""
+
+    results: list[CompanyContactsResultResponse]
+    total_contacts_found: int
+
+
+class ContactSelectionUpdateRequest(BaseModel):
+    """Payload for selecting or deselecting a contact for Email Personalization."""
+
+    is_selected: bool

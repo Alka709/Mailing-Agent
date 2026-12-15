@@ -6,6 +6,7 @@ from typing import Any, Optional
 
 from sqlalchemy import (
     JSON,
+    Boolean,
     Column,
     DateTime,
     Float,
@@ -83,6 +84,10 @@ class Company(Base):
         secondary=discovery_search_companies,
         back_populates="companies",
     )
+    contacts: Mapped[list["CompanyContact"]] = relationship(
+        back_populates="company",
+        cascade="all, delete-orphan",
+    )
 
 
 class DiscoverySearch(Base):
@@ -113,3 +118,83 @@ class DiscoverySearch(Base):
         secondary=discovery_search_companies,
         back_populates="searches",
     )
+
+
+class CompanyContact(Base):
+    """Decision-maker or relevant contact discovered for a Lead Discovery company."""
+
+    __tablename__ = "company_contacts"
+    __table_args__ = (
+        Index("ix_company_contacts_company_id", "company_id"),
+        Index("ix_company_contacts_is_selected", "is_selected"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        primary_key=True,
+        default=uuid.uuid4,
+    )
+    company_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("companies.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    full_name: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
+    job_title: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
+    department: Mapped[Optional[str]] = mapped_column(String(128), nullable=True)
+    seniority: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
+    is_selected: Mapped[bool] = mapped_column(
+        Boolean,
+        nullable=False,
+        default=False,
+        server_default="false",
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        default=utcnow,
+        server_default=func.now(),
+    )
+
+    company: Mapped[Company] = relationship(back_populates="contacts")
+    emails: Mapped[list["ContactEmail"]] = relationship(
+        back_populates="contact",
+        cascade="all, delete-orphan",
+    )
+
+
+class ContactEmail(Base):
+    """Professional email address and Hunter verification/provenance metadata."""
+
+    __tablename__ = "contact_emails"
+    __table_args__ = (
+        UniqueConstraint("email", name="uq_contact_emails_email"),
+        Index("ix_contact_emails_contact_id", "contact_id"),
+        Index("ix_contact_emails_verification_status", "verification_status"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        primary_key=True,
+        default=uuid.uuid4,
+    )
+    contact_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("company_contacts.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    email: Mapped[str] = mapped_column(String(320), nullable=False, index=True)
+    email_type: Mapped[Optional[str]] = mapped_column(String(32), nullable=True)
+    verification_status: Mapped[str] = mapped_column(
+        String(32),
+        nullable=False,
+        default="unknown",
+    )
+    confidence: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    provenance: Mapped[Optional[dict[str, Any]]] = mapped_column(JSON, nullable=True)
+    last_verified_at: Mapped[Optional[datetime]] = mapped_column(
+        DateTime(timezone=True),
+        nullable=True,
+    )
+
+    contact: Mapped[CompanyContact] = relationship(back_populates="emails")

@@ -43,6 +43,9 @@ class Settings(BaseSettings):
     database_url: str = ""
     apollo_base_url: str = "https://api.apollo.io/api/v1"
     apollo_timeout_seconds: float = 30.0
+    hunter_api_key: Optional[str] = None
+    hunter_base_url: str = "https://api.hunter.io/v2"
+    hunter_timeout_seconds: float = 30.0
     cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
 
     model_config = SettingsConfigDict(

@@ -12,20 +12,24 @@ Jaarvis Technologies is a Melbourne-based software development and IT consulting
 - Managed IT services and IT infrastructure
 
 ## Offer by segment (pick the one that matches the lead)
-**Logistics / transport / supply chain**
-Fleet management, asset tracking, workforce scheduling, last-mile delivery and route optimisation, IoT and telematics dashboards, and integration with ERP, CRM and warehouse management systems. We also improve and support existing systems.
+**Logistics / freight / 3PL operators (no proprietary logistics software)**
+Fleet management, asset tracking, workforce scheduling, last-mile delivery and route optimisation, IoT and telematics dashboards, and integration with ERP, CRM and warehouse management systems.
 
-**IT services / software companies**
-IT staff augmentation (developers, AI engineers, ERP consultants, cloud specialists) to add delivery capacity without permanent hiring, plus AI and ERP expertise.
+**Logistics software owners & transport R&D organisations** (companies that build their own logistics software platforms, or transport research/testing institutes)
+ERP/CRM/WMS system integration, customer onboarding & API connectivity, AI workflow automation, data/telematics pipelines, cloud modernisation, and extra software/AI engineering capacity to extend or support their existing systems. **Never pitch competing fleet, dispatch, or route-optimisation features to a company that builds its own logistics software.**
+
+**IT services / software companies (including SaaS & AI product builders)**
+IT staff augmentation (software developers, AI engineers, ERP consultants, cloud specialists) to add engineering and delivery capacity without permanent hiring—especially when scaling AI products, CI/platform reliability, enterprise integrations, or ERP work—plus AI and ERP expertise. (Do not skip software or AI product companies just because they sell software; match them to engineering/AI capacity or integration support.)
 
 **General SME**
 Replacing manual processes and disconnected systems with custom software, ERP/CRM or AI automation.
 
 ## Proof points (use at most one per email, only if relevant to the recipient)
 - AI-powered tender management system for an Australian construction and real estate developer. Results reported: customer selection time cut by 65–75%, back-and-forth interactions down 50%, tender finalisation 30–40% faster, project cost savings of 10–15%. Built with LLM + RAG, integrated with the client's builder systems. Best for: leads with manual, email- and spreadsheet-heavy processes or document workflows.
-- Workforce management system for a last-mile delivery company. Best for: logistics and delivery leads. [Result figures not confirmed: do not quote numbers.]
+- Workforce management system for a last-mile delivery company. Best for: logistics and delivery *operators* facing driver/workforce dispatch or last-mile delivery challenges. [Result figures not confirmed: do not quote numbers.] Do NOT force this proof point onto software builders or transport research organisations whose problem is platform engineering, research, or ERP/customer integration.
 - AI knowledge assistant for a real estate business, and an Odoo CRM project for a real estate/property client. [No figures confirmed.]
 - Refer to clients as "an Australian construction and real estate developer" or "a last-mile delivery company". Do not name clients.
+- **No-fit proof rule:** Only include a proof point if it directly matches BOTH the prospect's business model and the specific problem in the email. If no proof point fits cleanly, set `proof_point` and `why_proof_applies` to `null` and omit any case study from the email body.
 
 ## The ask
 One soft, one-line reply CTA, e.g. "Worth a quick chat?" or "Open to a short call?" Do not offer a 30-minute call in the first email. (Later follow-ups may mention our free 30-minute consultation with no obligation.)

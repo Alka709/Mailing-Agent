@@ -59,11 +59,16 @@ def test_quality_check_catches_30min_offer_ai_tells_and_missing_unsubscribe() ->
 
     good_payload = _LLMGenerationPayload(
         skip=False,
+        prospect_business_model="operator",
+        factual_trigger="Expanding regional freight routes across Victoria.",
+        inferred_problem="Coordinating driver schedules across regions often creates manual dispatch delays.",
+        proof_point="Workforce management system for a last-mile delivery company.",
+        why_proof_applies="Freight operator expanding delivery routes.",
         subject="fleet scheduling",
         email_body=(
             "Hi {{first_name}},\n\n"
-            "Noticed your team is expanding regional freight routes across Victoria. "
-            "Coordinating driver schedules across regions often creates manual dispatch delays.\n\n"
+            "Expanding regional freight routes across Victoria often creates manual dispatch delays "
+            "when driver schedules live in disconnected tools.\n\n"
             "We recently built a workforce management system for a last-mile delivery company "
             "to cut manual scheduling delays. Worth a quick chat?\n\n"
             "abc\nxyz\nJaarvis Technologies, jaarvis.com.au\n"
@@ -225,20 +230,22 @@ def test_openai_null_quality_issues_is_coerced_to_empty_list() -> None:
         payload = {
             "skip": False,
             "reason": None,
+            "prospect_business_model": "operator",
+            "selected_service": "Workforce scheduling and fleet integration",
+            "factual_trigger": "Regional last-mile transport operations.",
+            "inferred_problem": "Scaling routes often creates manual dispatch bottlenecks.",
+            "proof_point": "Workforce management system for a last-mile delivery company.",
+            "why_proof_applies": "Matches regional last-mile transport operator routes.",
             "subject": "fleet dispatch",
             "email_body": (
                 "Hi {{first_name}},\n\n"
-                "Noticed Metro Freight's regional last-mile transport work. "
-                "Scaling routes often creates manual dispatch bottlenecks.\n\n"
+                "Scaling regional last-mile transport work across hubs often creates manual dispatch bottlenecks.\n\n"
                 "We built a workforce management system for a last-mile delivery company. "
                 "Worth a quick chat?\n\n"
                 "abc\nxyz\nJaarvis Technologies, jaarvis.com.au\n"
                 "Suite 1, Level 10, 10 Queens Road, Melbourne VIC 3004 | (03) 9582 4401\n"
                 "If you'd rather not hear from me, reply 'unsubscribe' and I won't email again."
             ),
-            "personalization_hook": "Regional last-mile transport operations.",
-            "selected_service": "Workforce scheduling and fleet integration",
-            "proof_point": "Workforce management system for a last-mile delivery company.",
             "quality_issues": None,
         }
         return httpx.Response(
@@ -438,3 +445,88 @@ def test_quality_check_word_count_subject_and_auto_rewrite() -> None:
     assert res.subject == "cubiic dispatch integrations"
     assert res.quality_check.passed is True
     assert res.quality_check.word_count > 25
+
+
+def test_concise_prompt_stripped_filler_and_restructured_schema() -> None:
+    from app.email_generation.llm_generator import (
+        GEMINI_EMAIL_SCHEMA,
+        build_email_generation_system_prompt,
+        build_email_generation_user_prompt,
+    )
+
+    tms_like = CompanyResearch(
+        id=uuid4(),
+        target_id=uuid4(),
+        company_name="TMS Logistics",
+        company_overview="3PL operator with proprietary Cubiic software.",
+        industries_served="Logistics, supply chain",
+        geographic_markets="Australia",
+        projects_and_developments="Built Cubiic logistics software.",
+        business_challenges="No specific business challenges were detailed in the retrieved sources.",
+        potential_opportunities="Expansion of eCommerce fulfillment services and leveraging software.",
+        outreach_findings="Emphasizes customer service and tailored solutions.",
+    )
+    ctx = load_email_generation_context(tms_like)
+    assert 1500 <= len(ctx.operational_spec) <= 3072
+    assert "Logistics software owners & transport R&D" in ctx.product_marketing
+    assert "SaaS & AI product builders" in ctx.product_marketing
+
+    sys_prompt = build_email_generation_system_prompt(ctx)
+    assert len(sys_prompt) < 15000
+    assert "Four Levels of Personalization" not in sys_prompt
+    assert "Few-Shot Examples" in sys_prompt
+
+    usr_prompt = build_email_generation_user_prompt(tms_like, "TMS Logistics", None, None, None)
+    assert "Potential Opportunities:" not in usr_prompt
+    assert "Outreach Findings:" not in usr_prompt
+    assert "Business Challenges:" not in usr_prompt
+
+    concrete_research = CompanyResearch(
+        id=uuid4(),
+        target_id=uuid4(),
+        company_name="Linear",
+        company_overview="Cloud product development platform.",
+        business_challenges="Maintaining CI throughput under autonomous coding agents.",
+        potential_opportunities="Enterprise SOC 2 expansion.",
+        outreach_findings="Target VPs of Engineering.",
+    )
+    usr_concrete = build_email_generation_user_prompt(concrete_research, "Linear", None, None, None)
+    assert "Business Challenges: Maintaining CI throughput" in usr_concrete
+    assert "Potential Opportunities:" not in usr_concrete
+    assert "Outreach Findings:" not in usr_concrete
+
+    required_order = GEMINI_EMAIL_SCHEMA["required"]
+    assert required_order.index("prospect_business_model") < required_order.index("subject")
+    assert required_order.index("factual_trigger") < required_order.index("subject")
+    assert required_order.index("inferred_problem") < required_order.index("subject")
+    assert required_order.index("why_proof_applies") < required_order.index("subject")
+
+
+def test_deterministic_bans_reject_noticed_efficiency_and_software_builder_mismatch() -> None:
+    noticed_payload = _LLMGenerationPayload(
+        skip=False,
+        prospect_business_model="software_builder",
+        factual_trigger="Built proprietary Cubiic software.",
+        inferred_problem="Custom ERP integration backlog.",
+        proof_point="Workforce management system for a last-mile delivery company.",
+        why_proof_applies=None,
+        subject="logistics efficiency",
+        email_body=(
+            "Hi {{first_name}},\n\n"
+            "Noticed your work on Cubiic. We specialize in fleet management and route optimisation "
+            "to streamline dispatch for companies like yours.\n\n"
+            "Worth a quick chat?\n\n"
+            "abc\nxyz\nJaarvis Technologies, jaarvis.com.au\n"
+            "Suite 1, Level 10, 10 Queens Road, Melbourne VIC 3004\n"
+            "(03) 9582 4401\n"
+            "If you'd rather not hear from me, reply 'unsubscribe' and I won't email again."
+        ),
+    )
+    qc = run_quality_check(noticed_payload)
+    assert qc.passed is False
+    joined_issues = " ".join(qc.issues).lower()
+    assert "noticed" in joined_issues
+    assert "streamline" in joined_issues
+    assert "salesy/pitch" in joined_issues
+    assert "competing fleet management" in joined_issues
+    assert "last-mile delivery proof point" in joined_issues

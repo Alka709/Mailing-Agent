@@ -17,11 +17,12 @@ class EmailContextMissingError(RuntimeError):
 
 @dataclass(slots=True)
 class LoadedEmailSkillContext:
-    """Self-contained product marketing context and selectively loaded skill instructions."""
+    """Self-contained product marketing context and cold-email skill instructions."""
 
     product_marketing: str
     skill_instructions: str
     selected_references: dict[str, str]
+    operational_spec: str = ""
 
 
 def _resolve_product_marketing_path() -> Path:
@@ -149,8 +150,47 @@ def _extract_relevant_outbound_play(plays_text: str, research: CompanyResearch) 
     return _extract_sections(plays_text, ("## 3. Problem-Led Cold Outbound",))
 
 
+def _build_operational_spec(research: CompanyResearch) -> str:
+    """Build a concise 2-3KB operational cold-email spec for the LLM system prompt."""
+    markets = (research.geographic_markets or "").strip() or "Not specified"
+    return (
+        "## Cold-Email Operational Spec (Distilled Skill Rules)\n"
+        "### 1. Pre-Writing Reasoning Sequence (Before Writing Subject or Body)\n"
+        "1. Classify `prospect_business_model`: `operator` (runs operations using third-party/manual tools), "
+        "`software_builder` (builds/sells software, proprietary platforms like TMS/WMS, or SaaS/AI tools), or "
+        "`research_org` (non-profit, R&D, testing, or standards institute).\n"
+        "2. Pick ONE verified `factual_trigger` from `<PROSPECT_RESEARCH>` (projects, products, geographic expansion, "
+        "or concrete challenges). Never turn a fact into flattery ('highlights your commitment', 'impressive', 'making strides').\n"
+        "3. Derive `inferred_problem`: concrete operational, integration, scaling, or engineering friction directly implied "
+        "by `factual_trigger`. Do NOT copy generic sales prose or invent unverified news.\n"
+        "4. Select ONE `selected_service` matching `product-marketing.md` segment rules:\n"
+        "   - Logistics `software_builder` or `research_org`: ERP/CRM/WMS integration, API connectivity, data/AI pipelines, "
+        "or extra engineering capacity (NEVER competing fleet, dispatch, or route-optimisation features).\n"
+        "   - SaaS/AI `software_builder`: IT staff augmentation (developers, AI engineers, ERP/cloud specialists) "
+        "to expand delivery velocity without permanent hiring.\n"
+        "   - `operator` with manual/disconnected workflows: matching logistics ops or General SME automation.\n"
+        "5. Proof discipline: include at most ONE proof point from `product-marketing.md` ONLY when it fits BOTH "
+        "`prospect_business_model` and `inferred_problem`. Fill `why_proof_applies`, or set BOTH `proof_point` and "
+        "`why_proof_applies` to `null` and omit proof completely from the email.\n\n"
+        "### 2. Copy, Subject & Anti-Tell Rules\n"
+        "- **Length & Voice:** Core pitch (before signature) strictly 80-110 words, 3rd-5th grade plain English, "
+        "peer-to-peer with contractions, more 'you/your' than 'I/we'. Regional calibration for "
+        f"{markets} (AU/NZ/UK: understated & practical; US: direct; DACH: precise).\n"
+        "- **Connected Structure:** Factual Observation -> Specific Implied Problem -> [Optional Grounded Proof or 1-line Value] -> "
+        "ONE soft reply CTA (e.g. 'Worth a quick chat?' or 'Open to a short call?').\n"
+        "- **So-What Check:** If deleting the opening line leaves the rest unchanged, rewrite so the trigger drives the problem.\n"
+        "- **Subject:** 2-4 words, ALL LOWERCASE, internal colleague note (never use 'efficiency', 'streamlining', "
+        "'solutions', 'insights', 'boost', 'ROI', emojis, numbers, or ALL-CAPS acronyms).\n"
+        "- **Hard Bans:** NEVER use 'I noticed', 'Noticed', 'I came across', 'I hope this email finds you well', "
+        "'streamline/streamlining', 'leverage', 'seamless', 'synergy', 'unlock', 'boost', 'companies like yours', "
+        "'specialize in', 'At Jaarvis Technologies', em dashes ('—'), or 30-minute call asks.\n"
+        "- **Greeting & Signature:** Use `{{first_name}}` ONLY in the greeting if first name is missing; never skip due to "
+        "missing contact details. Always finish with the exact 5-line Jaarvis sender block + exact unsubscribe line."
+    )
+
+
 def load_email_generation_context(research: CompanyResearch) -> LoadedEmailSkillContext:
-    """Load product-marketing.md, core SKILL.md rules, and selectively retrieved local references."""
+    """Load product-marketing.md, verify local skill files, and prepare concise operational spec."""
     pm_path = _resolve_product_marketing_path()
     product_marketing = _read_required_markdown(pm_path, "product-marketing.md")
     raw_skill = _read_required_markdown(
@@ -192,4 +232,5 @@ def load_email_generation_context(research: CompanyResearch) -> LoadedEmailSkill
         product_marketing=product_marketing,
         skill_instructions=skill_instructions,
         selected_references=selected_references,
+        operational_spec=_build_operational_spec(research),
     )

@@ -17,7 +17,7 @@ Public cold email benchmarks vary by dataset and measurement rules. Use these as
 
 1. **Hook type** — Timeline/trigger hooks outperform generic problem hooks by 3.4x in meetings
 2. **Personalization depth** — Up to 250% more replies when tied directly to a problem
-3. **Brevity** — 25–75 words optimal; 83% more replies under 75 words
+3. **Brevity** — 80-110 words optimal; 83% more replies under 75 words
 4. **Targeting precision** — Small, tightly focused segments outperform broad lists
 5. **Follow-up strategy** — First follow-up adds up to 49% more replies
 6. **Reading level** — 3rd–5th grade reading level = 67% more replies

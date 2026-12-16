@@ -36,9 +36,8 @@ def generate_email_for_research(
         research.products_services,
         research.industries_served,
         research.projects_and_developments,
+        research.key_clients_partnerships,
         research.business_challenges,
-        research.potential_opportunities,
-        research.outreach_findings,
     ]
     if not any(field and field.strip() for field in research_fields):
         return EmailGenerationResponse(
@@ -46,6 +45,10 @@ def generate_email_for_research(
             reason="Research report contains insufficient company details to form a grounded hook.",
             research_id=research.id,
             company_name=company_name,
+            prospect_business_model=None,
+            factual_trigger=None,
+            inferred_problem=None,
+            why_proof_applies=None,
             subject=None,
             email_body=None,
             personalization_hook=None,

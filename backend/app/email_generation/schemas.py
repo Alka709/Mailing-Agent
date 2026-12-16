@@ -43,6 +43,10 @@ class EmailGenerationResponse(BaseModel):
     reason: Optional[str] = None
     research_id: UUID
     company_name: str
+    prospect_business_model: Optional[str] = None
+    factual_trigger: Optional[str] = None
+    inferred_problem: Optional[str] = None
+    why_proof_applies: Optional[str] = None
     subject: Optional[str] = None
     email_body: Optional[str] = None
     personalization_hook: Optional[str] = None

@@ -1,10 +1,12 @@
 import { useState } from "react";
 import LeadDiscoveryPage from "./components/LeadDiscoveryPage";
 import ResearchAgentPage from "./components/research/ResearchAgentPage";
+import EmailGenerationPage from "./components/email/EmailGenerationPage";
 
 const NAV_ITEMS = [
   { id: "discovery", label: "Lead Discovery" },
   { id: "research", label: "Research Agent" },
+  { id: "email", label: "Email Generation" },
 ];
 
 export default function App() {
@@ -34,7 +36,13 @@ export default function App() {
 
       <div className="workspace-content">
         <div className="app-shell">
-          {activePage === "discovery" ? <LeadDiscoveryPage /> : <ResearchAgentPage />}
+          {activePage === "discovery" ? (
+            <LeadDiscoveryPage />
+          ) : activePage === "research" ? (
+            <ResearchAgentPage />
+          ) : (
+            <EmailGenerationPage />
+          )}
         </div>
       </div>
     </div>

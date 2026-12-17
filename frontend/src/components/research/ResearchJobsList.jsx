@@ -12,10 +12,6 @@ function getStatusBadgeClass(status) {
 }
 
 export default function ResearchJobsList({ jobs, onSelectReport, selectedReportId }) {
-  if (!jobs || jobs.length === 0) {
-    return null;
-  }
-
   return (
     <section className="card table-card">
       <div className="table-header">
@@ -25,7 +21,12 @@ export default function ResearchJobsList({ jobs, onSelectReport, selectedReportI
         </div>
       </div>
 
-      <div className="table-wrapper">
+      {!jobs || jobs.length === 0 ? (
+        <div className="empty-state">
+          No research jobs yet. Submit company websites above to start.
+        </div>
+      ) : (
+        <div className="table-wrapper">
         <table>
           <thead>
             <tr>
@@ -85,7 +86,8 @@ export default function ResearchJobsList({ jobs, onSelectReport, selectedReportI
             ))}
           </tbody>
         </table>
-      </div>
+        </div>
+      )}
     </section>
   );
 }

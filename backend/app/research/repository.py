@@ -3,7 +3,7 @@
 from typing import Optional
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session, joinedload
 
 from app.models import Company
@@ -183,12 +183,41 @@ def get_job(db: Session, job_id: UUID) -> Optional[ResearchJob]:
     return db.scalar(stmt)
 
 
-def list_reports(db: Session, limit: int = 50) -> list[CompanyResearch]:
-    """List completed company research reports ordered most recent first."""
+def list_reports(
+    db: Session,
+    limit: int = 50,
+    *,
+    latest_per_domain: bool = False,
+) -> list[CompanyResearch]:
+    """List completed company research reports, optionally keeping only the latest per domain."""
+    if not latest_per_domain:
+        stmt = (
+            select(CompanyResearch)
+            .options(joinedload(CompanyResearch.target))
+            .order_by(CompanyResearch.research_date.desc(), CompanyResearch.id.desc())
+            .limit(limit)
+        )
+        return list(db.scalars(stmt).unique().all())
+
+    ranked_subq = (
+        select(
+            CompanyResearch.id.label("research_id"),
+            func.row_number()
+            .over(
+                partition_by=ResearchTarget.normalized_domain,
+                order_by=(CompanyResearch.research_date.desc(), CompanyResearch.id.desc()),
+            )
+            .label("rn"),
+        )
+        .join(ResearchTarget, CompanyResearch.target_id == ResearchTarget.id)
+        .subquery()
+    )
     stmt = (
         select(CompanyResearch)
+        .join(ranked_subq, CompanyResearch.id == ranked_subq.c.research_id)
         .options(joinedload(CompanyResearch.target))
-        .order_by(CompanyResearch.research_date.desc())
+        .where(ranked_subq.c.rn == 1)
+        .order_by(CompanyResearch.research_date.desc(), CompanyResearch.id.desc())
         .limit(limit)
     )
     return list(db.scalars(stmt).unique().all())

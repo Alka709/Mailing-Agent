@@ -1,5 +1,6 @@
 """Unit and integration tests for the Email Generation Agent."""
 
+from datetime import datetime, timedelta, timezone
 import json
 from uuid import uuid4
 
@@ -530,3 +531,83 @@ def test_deterministic_bans_reject_noticed_efficiency_and_software_builder_misma
     assert "salesy/pitch" in joined_issues
     assert "competing fleet management" in joined_issues
     assert "last-mile delivery proof point" in joined_issues
+
+
+def test_email_generation_company_selector_deduplicates_by_latest_domain_and_keeps_history() -> None:
+    engine = create_engine(
+        "sqlite://",
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+    )
+    TestingSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
+    Base.metadata.create_all(bind=engine)
+
+    t0 = datetime(2026, 12, 1, 10, 0, tzinfo=timezone.utc)
+    t1 = t0 + timedelta(days=1)
+    t2 = t0 + timedelta(days=2)
+
+    with TestingSessionLocal() as db:
+        target_tms = ResearchTarget(
+            company_name="TMS Logistics",
+            website="https://tmslogistics.com.au",
+            normalized_domain="tmslogistics.com.au",
+        )
+        target_linear = ResearchTarget(
+            company_name="Linear",
+            website="https://linear.app",
+            normalized_domain="linear.app",
+        )
+        db.add_all([target_tms, target_linear])
+        db.flush()
+
+        older_tms = CompanyResearch(
+            target_id=target_tms.id,
+            company_name="TMS Logistics",
+            company_overview="Older TMS report",
+            research_date=t0,
+        )
+        latest_tms = CompanyResearch(
+            target_id=target_tms.id,
+            company_name="TMS Logistics",
+            company_overview="Latest TMS report",
+            research_date=t2,
+        )
+        linear_report = CompanyResearch(
+            target_id=target_linear.id,
+            company_name="Linear",
+            company_overview="Linear report",
+            research_date=t1,
+        )
+        db.add_all([older_tms, latest_tms, linear_report])
+        db.commit()
+        older_id, latest_id, linear_id = older_tms.id, latest_tms.id, linear_report.id
+
+    def override_get_db():
+        db: Session = TestingSessionLocal()
+        try:
+            yield db
+        finally:
+            db.close()
+
+    app = create_app()
+    app.dependency_overrides[get_db] = override_get_db
+    client = TestClient(app)
+
+    # Full research history preserves both historical reports for tmslogistics.com.au
+    history_resp = client.get("/api/research/reports")
+    assert history_resp.status_code == 200
+    assert len(history_resp.json()) == 3
+
+    # Both historical and latest reports remain viewable individually
+    assert client.get(f"/api/research/reports/{older_id}").status_code == 200
+    assert client.get(f"/api/research/reports/{latest_id}").status_code == 200
+
+    # Email Generation company selector returns only 1 entry per domain (the latest report)
+    email_companies_resp = client.get("/api/email-generation/companies")
+    assert email_companies_resp.status_code == 200
+    companies = email_companies_resp.json()
+    assert len(companies) == 2
+    by_domain = {item["normalized_domain"]: item for item in companies}
+    assert by_domain["tmslogistics.com.au"]["id"] == str(latest_id)
+    assert by_domain["tmslogistics.com.au"]["company_overview"] == "Latest TMS report"
+    assert by_domain["linear.app"]["id"] == str(linear_id)

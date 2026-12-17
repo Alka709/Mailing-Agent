@@ -93,10 +93,15 @@ def get_research_job(
 @router.get("/reports", response_model=list[CompanyResearchSummaryResponse])
 def get_research_reports(
     limit: int = Query(default=50, ge=1, le=200),
+    latest_per_domain: bool = Query(default=False),
     db: Session = Depends(get_db),
 ) -> list[CompanyResearchSummaryResponse]:
-    """Retrieve research history reports."""
-    reports = repository.list_reports(db=db, limit=limit)
+    """Retrieve research history reports, optionally deduplicated to latest per domain."""
+    reports = repository.list_reports(
+        db=db,
+        limit=limit,
+        latest_per_domain=latest_per_domain,
+    )
     return [service.serialize_report_summary(report) for report in reports]
 
 

@@ -48,8 +48,12 @@ def list_researched_companies_for_email(
     limit: int = Query(default=100, ge=1, le=200),
     db: Session = Depends(get_db),
 ) -> list[CompanyResearchSummaryResponse]:
-    """Reuse existing Research Agent reports as selectable prospects for Email Generation."""
-    reports = research_repository.list_reports(db=db, limit=limit)
+    """Return only the latest completed report per unique domain for Email Generation."""
+    reports = research_repository.list_reports(
+        db=db,
+        limit=limit,
+        latest_per_domain=True,
+    )
     return [research_service.serialize_report_summary(report) for report in reports]
 
 

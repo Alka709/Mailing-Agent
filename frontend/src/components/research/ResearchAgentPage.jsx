@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 import {
   fetchResearchJobs,
   fetchResearchReportDetail,
-  fetchResearchReports,
   startResearchJobs,
 } from "../../api/researchApi";
 import ResearchForm from "./ResearchForm";
@@ -11,7 +10,6 @@ import ResearchReportView from "./ResearchReportView";
 
 export default function ResearchAgentPage() {
   const [jobs, setJobs] = useState([]);
-  const [reports, setReports] = useState([]);
   const [selectedReport, setSelectedReport] = useState(null);
   const [isLoadingReport, setIsLoadingReport] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -20,12 +18,8 @@ export default function ResearchAgentPage() {
 
   async function loadInitialData() {
     try {
-      const [jobsData, reportsData] = await Promise.all([
-        fetchResearchJobs(),
-        fetchResearchReports(),
-      ]);
+      const jobsData = await fetchResearchJobs();
       setJobs(jobsData);
-      setReports(reportsData);
     } catch {
       // Allow user to submit new research even if initial history fetch fails
     }
@@ -46,13 +40,6 @@ export default function ResearchAgentPage() {
       try {
         const updatedJobs = await fetchResearchJobs();
         setJobs(updatedJobs);
-        const stillRunning = updatedJobs.some(
-          (job) => job.status === "Pending" || job.status === "Running"
-        );
-        if (!stillRunning) {
-          const updatedReports = await fetchResearchReports();
-          setReports(updatedReports);
-        }
       } catch {
         // Keep polling gracefully on transient network hiccup
       }
@@ -136,81 +123,6 @@ export default function ResearchAgentPage() {
             onClose={() => setSelectedReport(null)}
           />
         )}
-
-        <section className="card table-card">
-          <div className="table-header">
-            <div>
-              <h2>Researched Companies ({reports.length})</h2>
-              <p>Completed company intelligence reports stored in PostgreSQL.</p>
-            </div>
-          </div>
-
-          {reports.length === 0 ? (
-            <div className="empty-state">
-              No completed research reports yet. Submit company websites above to start.
-            </div>
-          ) : (
-            <div className="table-wrapper">
-              <table>
-                <thead>
-                  <tr>
-                    <th>Company</th>
-                    <th>Website</th>
-                    <th>Overview</th>
-                    <th>Researched At</th>
-                    <th>Report</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {reports.map((item) => (
-                    <tr key={item.id}>
-                      <td>
-                        <div className="company-name">
-                          {item.company_name || item.normalized_domain}
-                        </div>
-                        <div className="subtext">
-                          {item.normalized_domain}
-                          {item.company_id ? " · Linked to Lead Discovery" : ""}
-                        </div>
-                      </td>
-                      <td>
-                        <a
-                          href={item.website}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="domain-link"
-                        >
-                          {item.website}
-                        </a>
-                      </td>
-                      <td className="overview-cell">
-                        {item.company_overview
-                          ? `${item.company_overview.slice(0, 140)}${
-                              item.company_overview.length > 140 ? "..." : ""
-                            }`
-                          : "—"}
-                      </td>
-                      <td className="subtext">
-                        {new Date(item.research_date).toLocaleString()}
-                      </td>
-                      <td>
-                        <button
-                          type="button"
-                          className={`btn btn-sm ${
-                            selectedReport?.id === item.id ? "btn-primary" : "btn-secondary"
-                          }`}
-                          onClick={() => handleSelectReport(item.id)}
-                        >
-                          {selectedReport?.id === item.id ? "Viewing" : "View Report"}
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </section>
       </div>
     </>
   );

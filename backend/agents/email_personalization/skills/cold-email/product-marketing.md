@@ -24,6 +24,15 @@ IT staff augmentation (software developers, AI engineers, ERP consultants, cloud
 **General SME**
 Replacing manual processes and disconnected systems with custom software, ERP/CRM or AI automation.
 
+<!-- ## AI offer by segment (use when the campaign focus is AI)
+- Logistics operators: AI workflow automation (scheduling, document handling) and AI inside existing ERP/CRM/WMS.
+- Logistics software owners: AI engineers and AI workflow features for their existing platform.
+- Software/AI companies: AI engineers and ML capacity.
+- General SME: AI automation of manual, document or email-heavy processes (best proof: the tender management system).
+
+## Campaign focus
+When a campaign focus is given, it decides which service from "What we offer" to pitch. The segment sections above only set limits on what must NOT be pitched (e.g. never pitch competing logistics features to software owners). Use the lead's research only to justify why the focus is relevant to them. If the focus is not covered by "What we offer", skip. -->
+
 ## Proof points (use at most one per email, only if relevant to the recipient)
 - AI-powered tender management system for an Australian construction and real estate developer. Results reported: customer selection time cut by 65–75%, back-and-forth interactions down 50%, tender finalisation 30–40% faster, project cost savings of 10–15%. Built with LLM + RAG, integrated with the client's builder systems. Best for: leads with manual, email- and spreadsheet-heavy processes or document workflows.
 - Workforce management system for a last-mile delivery company. Best for: logistics and delivery *operators* facing driver/workforce dispatch or last-mile delivery challenges. [Result figures not confirmed: do not quote numbers.] Do NOT force this proof point onto software builders or transport research organisations whose problem is platform engineering, research, or ERP/customer integration.

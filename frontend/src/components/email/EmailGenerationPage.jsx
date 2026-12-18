@@ -2,10 +2,14 @@ import { useEffect, useState } from "react";
 import {
   deleteEmailDraft,
   fetchEmailDrafts,
+  fetchEmailSequences,
   fetchResearchedCompanies,
   generateColdEmail,
+  generateEmailSequence,
+  regenerateSequenceEmail,
   saveEmailDraft,
   updateEmailDraft,
+  updateSequenceEmail,
 } from "../../api/emailGenerationApi";
 
 const CAMPAIGN_FOCUS_STORAGE_KEY = "jarvis_email_campaign_focus";
@@ -38,6 +42,13 @@ export default function EmailGenerationPage() {
   const [activeDraftId, setActiveDraftId] = useState(null);
   const [isSavingDraft, setIsSavingDraft] = useState(false);
   const [draftFeedback, setDraftFeedback] = useState("");
+
+  const [isGeneratingSequence, setIsGeneratingSequence] = useState(false);
+  const [sequenceResult, setSequenceResult] = useState(null);
+  const [sequenceEdits, setSequenceEdits] = useState({});
+  const [savingEmailId, setSavingEmailId] = useState(null);
+  const [regeneratingEmailId, setRegeneratingEmailId] = useState(null);
+  const [sequenceFeedback, setSequenceFeedback] = useState({});
 
   useEffect(() => {
     let cancelled = false;
@@ -87,15 +98,161 @@ export default function EmailGenerationPage() {
 
   const selectedCompany = companies.find((item) => item.id === selectedResearchId) || null;
 
+  function initSequenceEdits(seq) {
+    const map = {};
+    for (const item of seq?.emails || []) {
+      map[item.id] = {
+        subject: item.subject || "",
+        email_body: item.email_body || "",
+      };
+    }
+    return map;
+  }
+
   function handleSelectCompany(researchId) {
     setSelectedResearchId(researchId);
     setResult(null);
+    setSequenceResult(null);
+    setSequenceEdits({});
+    setSequenceFeedback({});
     setActiveDraftId(null);
     setEditableSubject("");
     setEditableBody("");
     setErrorMessage("");
     setCopyFeedback("");
     setDraftFeedback("");
+  }
+
+  useEffect(() => {
+    if (!selectedResearchId) {
+      return undefined;
+    }
+    let cancelled = false;
+    async function loadSavedSequence() {
+      try {
+        const list = await fetchEmailSequences(selectedResearchId, 10);
+        if (!cancelled && Array.isArray(list) && list.length > 0) {
+          setSequenceResult(list[0]);
+          setSequenceEdits(initSequenceEdits(list[0]));
+        }
+      } catch {
+        // Keep page responsive even if sequence history fetch fails
+      }
+    }
+    loadSavedSequence();
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedResearchId]);
+
+  async function runSequenceGeneration() {
+    if (!selectedResearchId) {
+      setErrorMessage("Please select a researched company first.");
+      return;
+    }
+
+    setIsGeneratingSequence(true);
+    setErrorMessage("");
+    setSequenceFeedback({});
+
+    try {
+      const response = await generateEmailSequence({
+        research_id: selectedResearchId,
+        recipient_first_name: recipientFirstName.trim() || null,
+        recipient_job_title: recipientJobTitle.trim() || null,
+        campaign_focus: campaignFocus.trim() || null,
+        regeneration_note: regenerationNote.trim() || null,
+      });
+      setSequenceResult(response);
+      if (!response.skip) {
+        setSequenceEdits(initSequenceEdits(response));
+      } else {
+        setSequenceEdits({});
+      }
+    } catch (error) {
+      setErrorMessage(error.message || "Failed to generate email sequence.");
+    } finally {
+      setIsGeneratingSequence(false);
+    }
+  }
+
+  async function handleSaveSequenceEmail(emailItem) {
+    if (!sequenceResult?.sequence_id) {
+      return;
+    }
+    const edited = sequenceEdits[emailItem.id] || {
+      subject: emailItem.subject,
+      email_body: emailItem.email_body,
+    };
+    if (!edited.subject.trim() || !edited.email_body.trim()) {
+      setErrorMessage("Subject and body cannot be empty.");
+      return;
+    }
+
+    setSavingEmailId(emailItem.id);
+    setErrorMessage("");
+    try {
+      const updated = await updateSequenceEmail(sequenceResult.sequence_id, emailItem.id, {
+        subject: edited.subject.trim(),
+        email_body: edited.email_body.trim(),
+        version: emailItem.version,
+      });
+      setSequenceResult((prev) => {
+        if (!prev) return prev;
+        return {
+          ...prev,
+          emails: prev.emails.map((row) => (row.id === updated.id ? updated : row)),
+        };
+      });
+      setSequenceEdits((prev) => ({
+        ...prev,
+        [updated.id]: { subject: updated.subject, email_body: updated.email_body },
+      }));
+      setSequenceFeedback((prev) => ({ ...prev, [updated.id]: "Saved!" }));
+      setTimeout(() => {
+        setSequenceFeedback((prev) => ({ ...prev, [updated.id]: "" }));
+      }, 2500);
+    } catch (error) {
+      setErrorMessage(error.message || "Failed to save sequence email.");
+    } finally {
+      setSavingEmailId(null);
+    }
+  }
+
+  async function handleRegenerateSequenceEmail(emailItem) {
+    if (!sequenceResult?.sequence_id) {
+      return;
+    }
+    setRegeneratingEmailId(emailItem.id);
+    setErrorMessage("");
+    try {
+      const updatedSeq = await regenerateSequenceEmail(sequenceResult.sequence_id, emailItem.id, {
+        version: emailItem.version,
+        regeneration_note: regenerationNote.trim() || null,
+      });
+      setSequenceResult(updatedSeq);
+      const regeneratedRow = (updatedSeq.emails || []).find((row) => row.id === emailItem.id);
+      if (regeneratedRow) {
+        setSequenceEdits((prev) => ({
+          ...prev,
+          [regeneratedRow.id]: {
+            subject: regeneratedRow.subject || "",
+            email_body: regeneratedRow.email_body || "",
+          },
+        }));
+      }
+      setSequenceFeedback((prev) => ({
+        ...prev,
+        [emailItem.id]:
+          emailItem.step_number === 1
+            ? "Step 1 regenerated (later steps flagged as may be outdated)."
+            : "Regenerated!",
+      }));
+    } catch (error) {
+      setErrorMessage(error.message || "Failed to regenerate sequence email.");
+    } finally {
+      setRegeneratingEmailId(null);
+    }
   }
 
   async function runGeneration(noteOverride = null) {
@@ -332,10 +489,18 @@ export default function EmailGenerationPage() {
                 <button
                   type="button"
                   className="btn btn-primary"
-                  disabled={isGenerating || !selectedResearchId}
+                  disabled={isGenerating || isGeneratingSequence || !selectedResearchId}
                   onClick={() => runGeneration("")}
                 >
-                  {isGenerating ? "Generating Email..." : "Generate Email"}
+                  {isGenerating ? "Generating Email..." : "Generate Initial Email"}
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  disabled={isGenerating || isGeneratingSequence || !selectedResearchId}
+                  onClick={() => runSequenceGeneration()}
+                >
+                  {isGeneratingSequence ? "Generating Sequence..." : "Generate Full Sequence"}
                 </button>
               </div>
             </>
@@ -482,6 +647,181 @@ export default function EmailGenerationPage() {
                   disabled={isGenerating}
                 />
               </div>
+            </div>
+          </section>
+        )}
+
+        {sequenceResult && sequenceResult.skip && (
+          <section className="card" aria-label="Sequence skipped">
+            <div className="summary-top">
+              <div>
+                <div className="report-eyebrow">Sequence Decision · {sequenceResult.company_name}</div>
+                <h3>Company Skipped for Sequence</h3>
+              </div>
+              <span className="badge badge-warning">Skipped</span>
+            </div>
+            <div className="alert alert-warning">
+              <strong>Reason:</strong> {sequenceResult.reason}
+              {sequenceResult.campaign_focus && (
+                <div className="subtext" style={{ marginTop: "0.35rem" }}>
+                  <strong>Campaign Focus:</strong> {sequenceResult.campaign_focus}
+                </div>
+              )}
+            </div>
+          </section>
+        )}
+
+        {sequenceResult && !sequenceResult.skip && (
+          <section className="card email-output-card" aria-label="Generated email sequence">
+            <div className="report-header">
+              <div>
+                <div className="report-eyebrow">
+                  Multi-Step Sequence ({sequenceResult.emails?.length || 0} emails) · {sequenceResult.status}
+                </div>
+                <h2>{sequenceResult.company_name} — Email Sequence</h2>
+                <div className="subtext">
+                  <strong>Campaign Focus:</strong> {sequenceResult.campaign_focus || "None"} ·{" "}
+                  <strong>Cadence:</strong>{" "}
+                  {(sequenceResult.emails || [])
+                    .map((item) =>
+                      item.suggested_send_day_min === item.suggested_send_day_max
+                        ? `Step ${item.step_number} (Day ${item.suggested_send_day_min})`
+                        : `Step ${item.step_number} (Days ${item.suggested_send_day_min}-${item.suggested_send_day_max})`
+                    )
+                    .join(" → ")}
+                </div>
+              </div>
+              <div className="report-header-actions">
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  disabled={isGeneratingSequence}
+                  onClick={() => runSequenceGeneration()}
+                >
+                  {isGeneratingSequence ? "Regenerating Sequence..." : "Regenerate Full Sequence"}
+                </button>
+              </div>
+            </div>
+
+            {sequenceResult.angle_plan?.length > 0 && (
+              <div className="selected-company-preview">
+                <strong>Sequence Angle Plan</strong>
+                <div className="subtext">
+                  {sequenceResult.angle_plan.map((plan) => (
+                    <div key={plan.step_number}>
+                      <strong>
+                        Step {plan.step_number} ({plan.email_type}):
+                      </strong>{" "}
+                      {plan.angle}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <div className="main-content">
+              {(sequenceResult.emails || []).map((emailItem) => {
+                const editState = sequenceEdits[emailItem.id] || {
+                  subject: emailItem.subject,
+                  email_body: emailItem.email_body,
+                };
+                const dayLabel =
+                  emailItem.suggested_send_day_min === emailItem.suggested_send_day_max
+                    ? `Day ${emailItem.suggested_send_day_min}`
+                    : `Days ${emailItem.suggested_send_day_min}-${emailItem.suggested_send_day_max}`;
+                const isBusy = savingEmailId === emailItem.id || regeneratingEmailId === emailItem.id;
+
+                return (
+                  <div className="card" key={emailItem.id || emailItem.step_number}>
+                    <div className="report-header">
+                      <div>
+                        <div className="report-eyebrow">
+                          Step {emailItem.step_number} · {emailItem.email_type} · {dayLabel} · v{emailItem.version}
+                        </div>
+                        <div className="subtext">
+                          {emailItem.personalization_angle || emailItem.selected_service || "—"}
+                        </div>
+                        <div className="subtext" style={{ marginTop: "0.25rem" }}>
+                          {emailItem.may_be_outdated && (
+                            <span className="badge badge-warning" style={{ marginRight: "0.4rem" }}>
+                              may be outdated
+                            </span>
+                          )}
+                          {emailItem.quality_check && (
+                            <span>
+                              Words: <strong>{emailItem.quality_check.word_count}</strong> ·{" "}
+                              {emailItem.quality_check.passed ? "Checks passed" : "Needs review"}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="report-header-actions-wrap">
+                        <div className="report-header-actions">
+                          <button
+                            type="button"
+                            className="btn btn-sm btn-primary"
+                            disabled={isBusy}
+                            onClick={() => handleSaveSequenceEmail(emailItem)}
+                          >
+                            {savingEmailId === emailItem.id ? "Saving..." : "Save"}
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-sm btn-secondary"
+                            disabled={isBusy}
+                            onClick={() => handleRegenerateSequenceEmail(emailItem)}
+                          >
+                            {regeneratingEmailId === emailItem.id ? "Regenerating..." : "Regenerate Email"}
+                          </button>
+                        </div>
+                        {sequenceFeedback[emailItem.id] && (
+                          <div className="copy-feedback copy-feedback-success" role="status">
+                            {sequenceFeedback[emailItem.id]}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+
+                    {emailItem.quality_check?.issues?.length > 0 && (
+                      <div className="alert alert-warning" style={{ marginTop: "0.75rem" }}>
+                        <strong>Quality Check Notes:</strong> {emailItem.quality_check.issues.join(" ")}
+                      </div>
+                    )}
+
+                    <div className="email-editor" style={{ marginTop: "0.75rem" }}>
+                      <div className="form-field">
+                        <label htmlFor={`seqSubject-${emailItem.step_number}`}>Subject</label>
+                        <input
+                          id={`seqSubject-${emailItem.step_number}`}
+                          type="text"
+                          value={editState.subject}
+                          onChange={(e) =>
+                            setSequenceEdits((prev) => ({
+                              ...prev,
+                              [emailItem.id]: { ...editState, subject: e.target.value },
+                            }))
+                          }
+                        />
+                      </div>
+                      <div className="form-field">
+                        <label htmlFor={`seqBody-${emailItem.step_number}`}>Body</label>
+                        <textarea
+                          id={`seqBody-${emailItem.step_number}`}
+                          rows={emailItem.step_number === 1 ? 10 : 6}
+                          value={editState.email_body}
+                          onChange={(e) =>
+                            setSequenceEdits((prev) => ({
+                              ...prev,
+                              [emailItem.id]: { ...editState, email_body: e.target.value },
+                            }))
+                          }
+                        />
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
             </div>
           </section>
         )}

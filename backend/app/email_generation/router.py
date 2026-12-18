@@ -1,5 +1,6 @@
 """FastAPI endpoints for the Email Generation Agent."""
 
+from typing import Optional
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
@@ -16,8 +17,20 @@ from app.email_generation.schemas import (
     EmailDraftUpdateRequest,
     EmailGenerationRequest,
     EmailGenerationResponse,
+    EmailSequenceResponse,
+    SequenceEmailRegenerateRequest,
+    SequenceEmailResponse,
+    SequenceEmailUpdateRequest,
+    SequenceGenerationRequest,
 )
-from app.email_generation.service import ResearchReportNotFoundError, generate_email_for_research
+from app.email_generation.service import (
+    ResearchReportNotFoundError,
+    generate_email_for_research,
+    generate_sequence_for_research,
+    regenerate_single_sequence_email,
+    serialize_sequence,
+    serialize_sequence_email,
+)
 from app.research import repository as research_repository
 from app.research import service as research_service
 from app.research.clients.llm_client import LLMAPIError, LLMConfigurationError
@@ -131,3 +144,106 @@ def delete_email_draft(
     if not deleted:
         raise HTTPException(status_code=404, detail="Saved draft not found.")
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.post("/sequences/generate", response_model=EmailSequenceResponse)
+def generate_cold_email_sequence(
+    payload: SequenceGenerationRequest,
+    db: Session = Depends(get_db),
+    llm_client: EmailGenerationLLMClient = Depends(get_email_llm_client),
+) -> EmailSequenceResponse:
+    """Generate a coherent 3-5 step sequence for a researched company."""
+    try:
+        return generate_sequence_for_research(db=db, request=payload, llm_client=llm_client)
+    except ResearchReportNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except EmailContextMissingError as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
+    except LLMAPIError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
+@router.get("/sequences", response_model=list[EmailSequenceResponse])
+def list_email_sequences(
+    research_id: Optional[UUID] = Query(default=None),
+    include_archived: bool = Query(default=False),
+    limit: int = Query(default=50, ge=1, le=200),
+    db: Session = Depends(get_db),
+) -> list[EmailSequenceResponse]:
+    """List saved email sequences (active by default), optionally filtered by research_id."""
+    sequences = draft_repository.list_sequences(
+        db=db,
+        research_id=research_id,
+        include_archived=include_archived,
+        limit=limit,
+    )
+    return [serialize_sequence(seq) for seq in sequences]
+
+
+@router.get("/sequences/{sequence_id}", response_model=EmailSequenceResponse)
+def get_email_sequence(
+    sequence_id: UUID,
+    db: Session = Depends(get_db),
+) -> EmailSequenceResponse:
+    """Retrieve a single email sequence and its ordered steps."""
+    sequence = draft_repository.get_sequence(db=db, sequence_id=sequence_id)
+    if sequence is None:
+        raise HTTPException(status_code=404, detail="Email sequence not found.")
+    return serialize_sequence(sequence)
+
+
+@router.patch("/sequences/{sequence_id}/emails/{email_id}", response_model=SequenceEmailResponse)
+def save_sequence_email(
+    sequence_id: UUID,
+    email_id: UUID,
+    payload: SequenceEmailUpdateRequest,
+    db: Session = Depends(get_db),
+) -> SequenceEmailResponse:
+    """Save edits to a single sequence email without modifying sibling steps."""
+    try:
+        updated = draft_repository.update_sequence_email(
+            db=db,
+            sequence_id=sequence_id,
+            email_id=email_id,
+            subject=payload.subject,
+            body=payload.email_body,
+            expected_version=payload.version,
+            draft_status=payload.draft_status,
+        )
+        return serialize_sequence_email(updated)
+    except draft_repository.SequenceEmailNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except draft_repository.StaleSequenceEmailError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
+@router.post(
+    "/sequences/{sequence_id}/emails/{email_id}/regenerate",
+    response_model=EmailSequenceResponse,
+)
+def regenerate_sequence_email_step(
+    sequence_id: UUID,
+    email_id: UUID,
+    payload: SequenceEmailRegenerateRequest,
+    db: Session = Depends(get_db),
+    llm_client: EmailGenerationLLMClient = Depends(get_email_llm_client),
+) -> EmailSequenceResponse:
+    """Regenerate a single step in an existing sequence using edited sequence context."""
+    try:
+        return regenerate_single_sequence_email(
+            db=db,
+            sequence_id=sequence_id,
+            email_id=email_id,
+            request=payload,
+            llm_client=llm_client,
+        )
+    except draft_repository.SequenceEmailNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except draft_repository.StaleSequenceEmailError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except ResearchReportNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except EmailContextMissingError as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
+    except LLMAPIError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc

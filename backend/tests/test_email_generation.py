@@ -2,7 +2,7 @@
 
 from datetime import datetime, timedelta, timezone
 import json
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import httpx
 from fastapi.testclient import TestClient
@@ -887,3 +887,614 @@ def test_campaign_focus_flows_no_focus_relevant_skip_uncovered_injection_and_dra
     subjects_to_focus = {d["subject"]: d["campaign_focus"] for d in drafts}
     assert subjects_to_focus[ai_data["subject"]] == "AI solutions"
     assert subjects_to_focus["legacy draft subject"] is None
+
+
+def test_sequence_generation_persistence_validation_editing_regeneration_and_concurrency() -> None:
+    from app.email_generation.llm_generator import _SequenceEmailPayload, _validate_sequence_outputs
+    from app.email_generation.models import EmailSequence
+
+    engine = create_engine(
+        "sqlite://",
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+    )
+    TestingSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
+    Base.metadata.create_all(bind=engine)
+
+    with TestingSessionLocal() as db:
+        t_sw = ResearchTarget(
+            company_name="TMS Logistics",
+            website="https://www.tmslogistics.com.au",
+            normalized_domain="tmslogistics.com.au",
+        )
+        t_op = ResearchTarget(
+            company_name="Metro Freight",
+            website="https://metrofreight.com.au",
+            normalized_domain="metrofreight.com.au",
+        )
+        t_thin = ResearchTarget(
+            company_name="Small Haul Pty",
+            website="https://smallhaul.example",
+            normalized_domain="smallhaul.example",
+        )
+        db.add_all([t_sw, t_op, t_thin])
+        db.flush()
+
+        r_sw = CompanyResearch(
+            target_id=t_sw.id,
+            company_name="TMS Logistics",
+            company_overview="Australian 3PL freight company that built proprietary Cubiic logistics software.",
+            business_activities="3PL warehousing, eCommerce fulfillment, and proprietary software Cubiic.",
+            industries_served="Supply chain, eCommerce, logistics",
+            geographic_markets="Melbourne, Sydney, Brisbane, Adelaide, Perth",
+            projects_and_developments="Built proprietary Cubiic platform for real-time shipment visibility.",
+        )
+        r_op = CompanyResearch(
+            target_id=t_op.id,
+            company_name="Metro Freight",
+            company_overview="Regional carrier running interstate pallet deliveries across Victoria and NSW.",
+            business_activities="Linehaul freight, pallet distribution, and driver rostering.",
+            industries_served="Logistics and transport",
+            geographic_markets="Australia",
+            projects_and_developments="Opened second regional depot in Geelong.",
+        )
+        r_thin = CompanyResearch(
+            target_id=t_thin.id,
+            company_name="Small Haul Pty",
+            company_overview="Local courier operating van deliveries in Adelaide.",
+        )
+        db.add_all([r_sw, r_op, r_thin])
+        db.commit()
+        r_sw_id, r_op_id, r_thin_id = r_sw.id, r_op.id, r_thin.id
+
+    # Helper bodies within exact word bounds: Step 1 (70-120), Follow-ups (40-70), Breakup (30-60)
+    sw_step1_body = (
+        "Hi {{first_name}},\n\n"
+        "With Cubiic running as your proprietary platform alongside 3PL warehousing and eCommerce fulfillment, "
+        "a few engineering ideas came to mind:\n\n"
+        "- AI document extraction: parse commercial invoices and consignment notes into Cubiic without manual keying.\n"
+        "- Exception triage bots: surface delayed legs across your five Australian depots before account managers chase updates.\n"
+        "- Dedicated AI engineers: specialists adding intelligent workflows into Cubiic while core developers ship product.\n\n"
+        "Jaarvis builds software, mobile and web products, AI features and cloud/DevOps, "
+        "and we plug in as an extension of your team.\n\n"
+        "Would a quick call next week be useful? Let me know which day suits you.\n\n"
+        + _VALID_SIGNATURE
+    )
+    sw_step2_body = (
+        "Hi {{first_name}},\n\n"
+        "Across five Australian distribution centers, operations teams running in-house platforms like Cubiic "
+        "usually lose hours sorting carrier exception emails before anyone touches the exception queue.\n\n"
+        "Jaarvis embeds an AI routing layer directly inside existing TMS workflows. Open to a brief 30-minute "
+        "consultation if exception triage sits on your roadmap?\n\n"
+        + _VALID_SIGNATURE
+    )
+    sw_step3_body = (
+        "Hi {{first_name}},\n\n"
+        "When 3PL shippers ramp up eCommerce order volumes, manual customer reporting and SKU mapping requests "
+        "quickly pull product engineers off core Cubiic releases.\n\n"
+        "Our team builds automated client data pipelines and RAG reporting helpers that plug straight into "
+        "your existing database schema. Worth comparing notes on how your team handles those builds?\n\n"
+        + _VALID_SIGNATURE
+    )
+    sw_step4_body = (
+        "Hi {{first_name}},\n\n"
+        "Quick technical question for your engineering team: when a new 3PL account sends custom spreadsheet manifests "
+        "into Cubiic, are you parsing those formats manually or using an LLM mapper today?\n\n"
+        "Happy to share how other Australian software teams structure validation guardrails before committing data.\n\n"
+        + _VALID_SIGNATURE
+    )
+    sw_step5_body = (
+        "Hi {{first_name}},\n\n"
+        "Since priorities shift fast in freight software, I will step back here and won't crowd your inbox again.\n\n"
+        "If eCommerce growth later creates an AI automation or engineering backlog around Cubiic, "
+        "feel free to reply anytime. Wishing your Melbourne and interstate teams a strong quarter.\n\n"
+        + _VALID_SIGNATURE
+    )
+
+    op_step1_body = _SAMPLE_OPERATOR_PITCH
+    op_step2_body = (
+        "Hi {{first_name}},\n\n"
+        "Adding the new Geelong depot creates daily handoff delays when linehaul manifests and dock schedules sit "
+        "in separate spreadsheets between Melbourne and regional drivers.\n\n"
+        "Jaarvis connects yard manifests directly to live driver tablets so coordinators stop chasing status updates "
+        "by phone. Worth a quick look?\n\n"
+        + _VALID_SIGNATURE
+    )
+    op_step3_body = (
+        "Hi {{first_name}},\n\n"
+        "Since timing is tough on cold outreach, this is my final note and I won't follow up again.\n\n"
+        "If Geelong expansion later strains driver scheduling or depot handoffs, feel free to reply and we can "
+        "reconnect then. Wishing Metro Freight a smooth rollout.\n\n"
+        + _VALID_SIGNATURE
+    )
+
+    thin_step1_body = (
+        "Hi {{first_name}},\n\n"
+        "Running local courier van routes across Adelaide puts pressure on morning load allocation and proof of delivery:\n\n"
+        "- Dispatch board sync: replace phone check-ins with live stop status across active courier vans.\n"
+        "- Automated POD capture: turn driver photo confirmations straight into customer delivery updates.\n"
+        "- Rostering workflows: balance daily Adelaide suburban runs without manual spreadsheet edits.\n\n"
+        "Jaarvis builds custom logistics software and workflow tools, and we plug in as an extension of your team.\n\n"
+        "Would a quick call next week be useful? Let me know which day suits you.\n\n"
+        + _VALID_SIGNATURE
+    )
+
+    # Validate sequence-level rules catch banned phrases, repeated proof, high similarity, and trailing breakup errors
+    bad_steps = [
+        _SequenceEmailPayload(
+            step_number=1,
+            email_type="initial",
+            selected_service="Service A",
+            personalization_angle="Angle A",
+            proof_point="Workforce management system for a last-mile delivery company.",
+            why_proof_applies="Operator",
+            subject="fleet dispatch",
+            email_body=op_step1_body,
+        ),
+        _SequenceEmailPayload(
+            step_number=2,
+            email_type="breakup",
+            selected_service="Service A",
+            personalization_angle="Angle A",
+            proof_point="Workforce management system for a last-mile delivery company.",
+            why_proof_applies="Operator",
+            subject="checking in",
+            email_body=(
+                "Hi {{first_name}},\n\n"
+                "Just checking in on my previous note about last-mile delivery company scheduling. "
+                "With freight routes expanding across Melbourne and Sydney distribution hubs, let me know.\n\n"
+                + _VALID_SIGNATURE
+            ),
+        ),
+        _SequenceEmailPayload(
+            step_number=3,
+            email_type="follow-up",
+            selected_service="Service C",
+            personalization_angle="Angle C",
+            proof_point=None,
+            why_proof_applies=None,
+            subject="geelong yard sync",
+            email_body=op_step2_body,
+        ),
+    ]
+    bad_qcs, bad_fail_steps = _validate_sequence_outputs(bad_steps, "operator", None)
+    assert set(bad_fail_steps) == {2, 3}
+    assert "just checking in" in " ".join(bad_qcs[2].issues).lower()
+    assert "repeated proof_point" in " ".join(bad_qcs[2].issues).lower()
+    assert "repeated selected_service" in " ".join(bad_qcs[2].issues).lower()
+    assert "last position" in " ".join(bad_qcs[2].issues).lower()
+    assert "last step must have email_type='breakup'" in " ".join(bad_qcs[3].issues).lower()
+
+    llm_calls: list[str] = []
+    transient_503_state = {"remaining": 0}
+
+    def seq_handler(request: httpx.Request) -> httpx.Response:
+        if transient_503_state["remaining"] > 0:
+            transient_503_state["remaining"] -= 1
+            return httpx.Response(503, json={"error": {"message": "Temporary overload"}})
+
+        body = json.loads(request.content.decode("utf-8"))
+        user_text = body["contents"][0]["parts"][0]["text"]
+        llm_calls.append(user_text)
+
+        if "Quantum Hardware Fabrication" in user_text:
+            payload = {
+                "skip": True,
+                "reason": "Campaign focus not covered by Jaarvis offerings.",
+                "prospect_business_model": None,
+                "angle_plan": [],
+                "emails": [],
+            }
+        elif "Single-Step Sequence Regeneration" in user_text:
+            # Verify edited text from sibling steps is sent into single-step regenerate prompt
+            assert "EDITED SIBLING HOOK" in user_text
+            if "Regenerate ONLY Step 1" in user_text:
+                payload = {
+                    "step_number": 1,
+                    "email_type": "initial",
+                    "prospect_business_model": "software_builder",
+                    "selected_service": "Custom AI API layer for Cubiic freight tracking",
+                    "factual_trigger": "Real-time visibility in Cubiic across Australian depots.",
+                    "personalization_angle": "Fresh Step 1 angle: conversational tracking alerts for shippers",
+                    "proof_point": None,
+                    "why_proof_applies": None,
+                    "suggested_send_day_min": 0,
+                    "suggested_send_day_max": 0,
+                    "subject": "cubiic shipper alerts",
+                    "email_body": (
+                        "Hi {{first_name}},\n\n"
+                        "When 3PL shippers use Cubiic for live visibility across Australian depots, status requests still hit ops:\n\n"
+                        "- Natural-language status answers: query live milestone delays without writing custom SQL reports.\n"
+                        "- Proactive exception summaries: flag late pickups across Sydney and Melbourne hubs automatically.\n"
+                        "- Dedicated AI engineering sprint: deliver new Cubiic automation without stalling your roadmap.\n\n"
+                        "Jaarvis builds software, AI features, and cloud/DevOps systems, and we plug into existing engineering teams.\n\n"
+                        "Would a quick call next week be useful? Let me know which day suits you.\n\n"
+                        + _VALID_SIGNATURE
+                    ),
+                    "quality_issues": [],
+                }
+            else:
+                payload = {
+                    "step_number": 2,
+                    "email_type": "follow-up",
+                    "prospect_business_model": "software_builder",
+                    "selected_service": "Automated SLA anomaly detection for Cubiic",
+                    "factual_trigger": "Five Australian distribution hubs",
+                    "personalization_angle": "Flagging transit SLA breaches early across Australian hubs",
+                    "proof_point": None,
+                    "why_proof_applies": None,
+                    "suggested_send_day_min": 3,
+                    "suggested_send_day_max": 3,
+                    "subject": "hub sla alerts",
+                    "email_body": (
+                        "Hi {{first_name}},\n\n"
+                        "Across Melbourne, Sydney, and Perth distribution hubs, carrier transit delays often surface only "
+                        "after delivery windows are missed.\n\n"
+                        "Adding a lightweight anomaly model on top of Cubiic event logs flags at-risk consignments early. "
+                        "Worth exploring how we integrate without touching your core dispatch engine?\n\n"
+                        + _VALID_SIGNATURE
+                    ),
+                    "quality_issues": [],
+                }
+        elif "TMS Logistics" in user_text:
+            payload = {
+                "skip": False,
+                "reason": None,
+                "prospect_business_model": "software_builder",
+                "angle_plan": [
+                    {"step_number": 1, "email_type": "initial", "angle": "AI doc & exception workflows for Cubiic", "source_fact_or_capability": "Cubiic + eCommerce fulfillment"},
+                    {"step_number": 2, "email_type": "follow-up", "angle": "Depot exception triage layer", "source_fact_or_capability": "Five AU distribution centers"},
+                    {"step_number": 3, "email_type": "follow-up", "angle": "RAG client reporting capability", "source_fact_or_capability": "3PL warehousing"},
+                    {"step_number": 4, "email_type": "follow-up", "angle": "LLM manifest mapping question", "source_fact_or_capability": "eCommerce fulfillment"},
+                    {"step_number": 5, "email_type": "breakup", "angle": "Polite final close", "source_fact_or_capability": "Cubiic roadmap support"},
+                ],
+                "emails": [
+                    {
+                        "step_number": 1,
+                        "email_type": "initial",
+                        "selected_service": "AI workflow automation inside Cubiic",
+                        "factual_trigger": "Built proprietary Cubiic software",
+                        "personalization_angle": "AI document extraction and exception triage in Cubiic",
+                        "proof_point": None,
+                        "why_proof_applies": None,
+                        "suggested_send_day_min": 0,
+                        "suggested_send_day_max": 0,
+                        "subject": "cubiic ai workflows",
+                        "email_body": sw_step1_body,
+                        "quality_issues": [],
+                    },
+                    {
+                        "step_number": 2,
+                        "email_type": "follow-up",
+                        "selected_service": "AI exception routing module",
+                        "factual_trigger": "Five Australian distribution centers",
+                        "personalization_angle": "Automating carrier exception queues across five hubs",
+                        "proof_point": None,
+                        "why_proof_applies": None,
+                        "suggested_send_day_min": 3,
+                        "suggested_send_day_max": 3,
+                        "subject": "hub exception queues",
+                        "email_body": sw_step2_body,
+                        "quality_issues": [],
+                    },
+                    {
+                        "step_number": 3,
+                        "email_type": "follow-up",
+                        "selected_service": "LLM + RAG automated reporting pipelines",
+                        "factual_trigger": "3PL warehousing and eCommerce",
+                        "personalization_angle": "Explaining RAG reporting pipeline capability for 3PL accounts",
+                        "proof_point": "AI-powered tender management system for an Australian construction and real estate developer.",
+                        "why_proof_applies": "Demonstrates LLM + RAG document pipeline experience for document-heavy client reporting.",
+                        "suggested_send_day_min": 7,
+                        "suggested_send_day_max": 8,
+                        "subject": "re: cubiic ai workflows",
+                        "email_body": sw_step3_body,
+                        "quality_issues": [],
+                    },
+                    {
+                        "step_number": 4,
+                        "email_type": "follow-up",
+                        "selected_service": "LLM spreadsheet manifest onboarding",
+                        "factual_trigger": "eCommerce fulfillment onboarding",
+                        "personalization_angle": "One-line question on LLM vs manual manifest parsing",
+                        "proof_point": None,
+                        "why_proof_applies": None,
+                        "suggested_send_day_min": 14,
+                        "suggested_send_day_max": 14,
+                        "subject": "manifest parsing setup",
+                        "email_body": sw_step4_body,
+                        "quality_issues": [],
+                    },
+                    {
+                        "step_number": 5,
+                        "email_type": "breakup",
+                        "selected_service": "On-demand AI engineering capacity",
+                        "factual_trigger": "Cubiic platform evolution",
+                        "personalization_angle": "Polite final close leaving door open",
+                        "proof_point": None,
+                        "why_proof_applies": None,
+                        "suggested_send_day_min": 21,
+                        "suggested_send_day_max": 28,
+                        "subject": "closing the loop",
+                        "email_body": sw_step5_body,
+                        "quality_issues": [],
+                    },
+                ],
+            }
+        elif "Metro Freight" in user_text:
+            payload = {
+                "skip": False,
+                "reason": None,
+                "prospect_business_model": "operator",
+                "angle_plan": [
+                    {"step_number": 1, "email_type": "initial", "angle": "Driver scheduling across hubs", "source_fact_or_capability": "Linehaul freight"},
+                    {"step_number": 2, "email_type": "follow-up", "angle": "Geelong depot manifest sync", "source_fact_or_capability": "Geelong depot"},
+                    {"step_number": 3, "email_type": "breakup", "angle": "Polite close", "source_fact_or_capability": "Metro Freight ops"},
+                ],
+                "emails": [
+                    {
+                        "step_number": 1,
+                        "email_type": "initial",
+                        "selected_service": "Workforce scheduling",
+                        "factual_trigger": "Interstate pallet deliveries",
+                        "personalization_angle": "Driver rostering and dispatch",
+                        "proof_point": "Workforce management system for a last-mile delivery company.",
+                        "why_proof_applies": "Regional carrier expanding delivery routes.",
+                        "suggested_send_day_min": 0,
+                        "suggested_send_day_max": 0,
+                        "subject": "fleet dispatch",
+                        "email_body": op_step1_body,
+                        "quality_issues": [],
+                    },
+                    {
+                        "step_number": 2,
+                        "email_type": "follow-up",
+                        "selected_service": "Dock & driver tablet integration",
+                        "factual_trigger": "Geelong depot opening",
+                        "personalization_angle": "Eliminating spreadsheet handoffs at Geelong",
+                        "proof_point": None,
+                        "why_proof_applies": None,
+                        "suggested_send_day_min": 3,
+                        "suggested_send_day_max": 3,
+                        "subject": "geelong depot handoffs",
+                        "email_body": op_step2_body,
+                        "quality_issues": [],
+                    },
+                    {
+                        "step_number": 3,
+                        "email_type": "breakup",
+                        "selected_service": "Dispatch system support",
+                        "factual_trigger": "Geelong rollout",
+                        "personalization_angle": "Final low-pressure close",
+                        "proof_point": None,
+                        "why_proof_applies": None,
+                        "suggested_send_day_min": 21,
+                        "suggested_send_day_max": 28,
+                        "subject": "closing out",
+                        "email_body": op_step3_body,
+                        "quality_issues": [],
+                    },
+                ],
+            }
+        else:
+            # Thin research fixture -> 3 emails ending in breakup, missing contacts never block
+            payload = {
+                "skip": False,
+                "reason": None,
+                "prospect_business_model": "operator",
+                "angle_plan": [
+                    {"step_number": 1, "email_type": "initial", "angle": "Adelaide van POD capture", "source_fact_or_capability": "Adelaide van courier"},
+                    {"step_number": 2, "email_type": "follow-up", "angle": "Geelong/local spreadsheet elimination", "source_fact_or_capability": "Local courier"},
+                    {"step_number": 3, "email_type": "breakup", "angle": "Polite close", "source_fact_or_capability": "Adelaide ops"},
+                ],
+                "emails": [
+                    {
+                        "step_number": 1,
+                        "email_type": "initial",
+                        "selected_service": "Dispatch & POD capture",
+                        "factual_trigger": "Local van courier in Adelaide",
+                        "personalization_angle": "Live stop sync and POD capture",
+                        "proof_point": None,
+                        "why_proof_applies": None,
+                        "suggested_send_day_min": 0,
+                        "suggested_send_day_max": 0,
+                        "subject": "adelaide van dispatch",
+                        "email_body": thin_step1_body,
+                        "quality_issues": [],
+                    },
+                    {
+                        "step_number": 2,
+                        "email_type": "follow-up",
+                        "selected_service": "Automated POD customer notifications",
+                        "factual_trigger": "Courier van deliveries",
+                        "personalization_angle": "Cutting customer status calls after drop-off",
+                        "proof_point": None,
+                        "why_proof_applies": None,
+                        "suggested_send_day_min": 3,
+                        "suggested_send_day_max": 3,
+                        "subject": "delivery proof updates",
+                        "email_body": op_step2_body,
+                        "quality_issues": [],
+                    },
+                    {
+                        "step_number": 3,
+                        "email_type": "breakup",
+                        "selected_service": "Custom courier workflow tools",
+                        "factual_trigger": "Adelaide deliveries",
+                        "personalization_angle": "Polite final close",
+                        "proof_point": None,
+                        "why_proof_applies": None,
+                        "suggested_send_day_min": 21,
+                        "suggested_send_day_max": 28,
+                        "subject": "stepping back",
+                        "email_body": op_step3_body,
+                        "quality_issues": [],
+                    },
+                ],
+            }
+
+        return httpx.Response(
+            200,
+            json={"candidates": [{"content": {"parts": [{"text": json.dumps(payload)}]}}]},
+        )
+
+    mock_http = httpx.Client(transport=httpx.MockTransport(seq_handler))
+
+    def override_get_db():
+        db: Session = TestingSessionLocal()
+        try:
+            yield db
+        finally:
+            db.close()
+
+    app = create_app()
+    app.dependency_overrides[get_db] = override_get_db
+    app.dependency_overrides[get_email_llm_client] = lambda: EmailGenerationLLMClient(
+        provider="gemini",
+        gemini_api_key="mock-gem-key",
+        max_retries=1,
+        http_client=mock_http,
+    )
+    client = TestClient(app)
+
+    # 1. Generate & persist 5-email sequence with Campaign Focus "AI solutions" (retries once after transient 503)
+    transient_503_state["remaining"] = 1
+    gen_ai = client.post(
+        "/api/email-generation/sequences/generate",
+        json={"research_id": str(r_sw_id), "campaign_focus": "AI solutions"},
+    )
+    assert gen_ai.status_code == 200
+    seq_ai = gen_ai.json()
+    assert seq_ai["skip"] is False
+    assert seq_ai["campaign_focus"] == "AI solutions"
+    assert len(seq_ai["emails"]) == 5
+    assert seq_ai["emails"][-1]["email_type"] == "breakup"
+    assert [e["suggested_send_day_min"] for e in seq_ai["emails"]] == [0, 3, 7, 14, 21]
+    assert all(e["quality_check"]["passed"] is True for e in seq_ai["emails"])
+
+    # Retrieval persists in DB
+    fetched = client.get(f"/api/email-generation/sequences/{seq_ai['sequence_id']}")
+    assert fetched.status_code == 200
+    assert len(fetched.json()["emails"]) == 5
+
+    # 2. Failed 503x2 generation must NOT archive seq_ai; skipped uncovered focus also must NOT archive
+    transient_503_state["remaining"] = 2
+    fail_resp = client.post(
+        "/api/email-generation/sequences/generate",
+        json={"research_id": str(r_sw_id), "campaign_focus": "AI solutions"},
+    )
+    assert fail_resp.status_code == 502
+
+    skip_resp = client.post(
+        "/api/email-generation/sequences/generate",
+        json={"research_id": str(r_sw_id), "campaign_focus": "Quantum Hardware Fabrication"},
+    )
+    assert skip_resp.status_code == 200
+    assert skip_resp.json()["skip"] is True
+    assert skip_resp.json()["reason"] == "Campaign focus not covered by Jaarvis offerings."
+    assert skip_resp.json()["sequence_id"] is None
+
+    # Different focus ("Custom integrations" / no focus) coexists without archiving "AI solutions"
+    gen_nofocus = client.post(
+        "/api/email-generation/sequences/generate",
+        json={"research_id": str(r_sw_id)},
+    )
+    assert gen_nofocus.status_code == 200
+    seq_nofocus_id = gen_nofocus.json()["sequence_id"]
+    active_sw_seqs = client.get(f"/api/email-generation/sequences?research_id={r_sw_id}").json()
+    assert {s["sequence_id"] for s in active_sw_seqs} == {seq_ai["sequence_id"], seq_nofocus_id}
+
+    # Regenerating SAME focus ("AI solutions") creates new sequence and archives old matching focus ONLY
+    gen_ai_v2 = client.post(
+        "/api/email-generation/sequences/generate",
+        json={"research_id": str(r_sw_id), "campaign_focus": "AI solutions"},
+    )
+    assert gen_ai_v2.status_code == 200
+    seq_ai_v2 = gen_ai_v2.json()
+    assert seq_ai_v2["sequence_id"] != seq_ai["sequence_id"]
+    with TestingSessionLocal() as db:
+        old_row = db.get(EmailSequence, UUID(seq_ai["sequence_id"]))
+        other_focus_row = db.get(EmailSequence, UUID(seq_nofocus_id))
+        assert old_row.status == "archived"
+        assert other_focus_row.status == "draft"
+
+    # 3. Editing & saving Step 3 preserves original_*, leaves siblings untouched, rejects stale saves (409)
+    step3 = seq_ai_v2["emails"][2]
+    save_s3 = client.patch(
+        f"/api/email-generation/sequences/{seq_ai_v2['sequence_id']}/emails/{step3['id']}",
+        json={
+            "subject": "EDITED SIBLING HOOK",
+            "email_body": "EDITED SIBLING HOOK custom body content for step 3.",
+            "version": step3["version"],
+        },
+    )
+    assert save_s3.status_code == 200
+    assert save_s3.json()["version"] == 2
+    # Stale PATCH with version=1 -> 409 Conflict
+    stale_patch = client.patch(
+        f"/api/email-generation/sequences/{seq_ai_v2['sequence_id']}/emails/{step3['id']}",
+        json={"subject": "stale", "email_body": "stale body", "version": 1},
+    )
+    assert stale_patch.status_code == 409
+
+    # 4. Stale regenerate -> 409 Conflict without calling LLM
+    calls_before_stale = len(llm_calls)
+    stale_regen = client.post(
+        f"/api/email-generation/sequences/{seq_ai_v2['sequence_id']}/emails/{step3['id']}/regenerate",
+        json={"version": 1},
+    )
+    assert stale_regen.status_code == 409
+    assert len(llm_calls) == calls_before_stale
+
+    # 5. Regenerating Step 2 uses edited Step 3 text, updates Step 2 original_*, leaves siblings untouched
+    step2 = seq_ai_v2["emails"][1]
+    regen_s2 = client.post(
+        f"/api/email-generation/sequences/{seq_ai_v2['sequence_id']}/emails/{step2['id']}/regenerate",
+        json={"version": step2["version"]},
+    )
+    assert regen_s2.status_code == 200
+    regen_s2_data = regen_s2.json()
+    updated_s2 = regen_s2_data["emails"][1]
+    untouched_s3 = regen_s2_data["emails"][2]
+    assert updated_s2["subject"] == "hub sla alerts"
+    assert updated_s2["version"] == 2
+    assert untouched_s3["subject"] == "EDITED SIBLING HOOK"
+    assert untouched_s3["may_be_outdated"] is False
+
+    # 6. Regenerating Step 1 flags Steps > 1 as may_be_outdated without altering their edited text,
+    # and saving Step 3 clears may_be_outdated on Step 3 only
+    step1 = regen_s2_data["emails"][0]
+    regen_s1 = client.post(
+        f"/api/email-generation/sequences/{seq_ai_v2['sequence_id']}/emails/{step1['id']}/regenerate",
+        json={"version": step1["version"]},
+    )
+    assert regen_s1.status_code == 200
+    after_s1 = regen_s1.json()["emails"]
+    assert after_s1[0]["may_be_outdated"] is False
+    assert after_s1[0]["version"] == 2
+    assert all(row["may_be_outdated"] is True for row in after_s1[1:])
+    assert after_s1[2]["subject"] == "EDITED SIBLING HOOK"
+
+    clear_s3 = client.patch(
+        f"/api/email-generation/sequences/{seq_ai_v2['sequence_id']}/emails/{step3['id']}",
+        json={
+            "subject": "final s3 subject",
+            "email_body": "final s3 body",
+            "version": after_s1[2]["version"],
+        },
+    )
+    assert clear_s3.status_code == 200
+    assert clear_s3.json()["may_be_outdated"] is False
+
+    # 7. Operator & thin research -> 3 emails ending in breakup even without contact info
+    for target_id in (r_op_id, r_thin_id):
+        short_resp = client.post(
+            "/api/email-generation/sequences/generate",
+            json={"research_id": str(target_id)},
+        )
+        assert short_resp.status_code == 200
+        short_seq = short_resp.json()
+        assert short_seq["skip"] is False
+        assert len(short_seq["emails"]) == 3
+        assert short_seq["emails"][-1]["email_type"] == "breakup"
+        assert all(e["quality_check"]["passed"] is True for e in short_seq["emails"])

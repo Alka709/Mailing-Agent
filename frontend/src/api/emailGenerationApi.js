@@ -81,3 +81,63 @@ export async function deleteEmailDraft(draftId) {
     throw new Error(await parseErrorResponse(response));
   }
 }
+
+export async function generateEmailSequence(payload) {
+  const response = await fetch(`${API_BASE_URL}/api/email-generation/sequences/generate`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(payload),
+  });
+  if (!response.ok) {
+    throw new Error(await parseErrorResponse(response));
+  }
+  return response.json();
+}
+
+export async function fetchEmailSequences(researchId = null, limit = 50) {
+  const params = new URLSearchParams({ limit: String(limit) });
+  if (researchId) {
+    params.set("research_id", researchId);
+  }
+  const response = await fetch(`${API_BASE_URL}/api/email-generation/sequences?${params.toString()}`);
+  if (!response.ok) {
+    throw new Error(await parseErrorResponse(response));
+  }
+  return response.json();
+}
+
+export async function updateSequenceEmail(sequenceId, emailId, payload) {
+  const response = await fetch(
+    `${API_BASE_URL}/api/email-generation/sequences/${sequenceId}/emails/${emailId}`,
+    {
+      method: "PATCH",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(payload),
+    }
+  );
+  if (!response.ok) {
+    throw new Error(await parseErrorResponse(response));
+  }
+  return response.json();
+}
+
+export async function regenerateSequenceEmail(sequenceId, emailId, payload) {
+  const response = await fetch(
+    `${API_BASE_URL}/api/email-generation/sequences/${sequenceId}/emails/${emailId}/regenerate`,
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(payload),
+    }
+  );
+  if (!response.ok) {
+    throw new Error(await parseErrorResponse(response));
+  }
+  return response.json();
+}

@@ -17,7 +17,7 @@ Public cold email benchmarks vary by dataset and measurement rules. Use these as
 
 1. **Hook type** — Timeline/trigger hooks outperform generic problem hooks by 3.4x in meetings
 2. **Personalization depth** — Up to 250% more replies when tied directly to a problem
-3. **Brevity** — 80-110 words optimal; 83% more replies under 75 words
+3. **Brevity** — 80–110 words optimal for scannable problem + 3-bullet value + CTA structure
 4. **Targeting precision** — Small, tightly focused segments outperform broad lists
 5. **Follow-up strategy** — First follow-up adds up to 49% more replies
 6. **Reading level** — 3rd–5th grade reading level = 67% more replies
@@ -37,7 +37,7 @@ Public cold email benchmarks vary by dataset and measurement rules. Use these as
 
 ## Top 15 Writing Mistakes (ranked by impact)
 
-1. **Too long** — 70% of emails read above 10th-grade level. Under 75 words = 83% more replies
+1. **Too long** — 70% of emails read above 10th-grade level. Keep the core pitch within 80–110 words
 2. **Too self-focused** — "We are a leading..." signals a pitch. Count I/We sentences
 3. **No clear value prop** — 71% of decision-makers ignore irrelevant emails
 4. **Generic templates** — `{{FirstName}}` isn't personalization; recipients detect it instantly

@@ -8,6 +8,8 @@ import {
   updateEmailDraft,
 } from "../../api/emailGenerationApi";
 
+const CAMPAIGN_FOCUS_STORAGE_KEY = "jarvis_email_campaign_focus";
+
 export default function EmailGenerationPage() {
   const [companies, setCompanies] = useState([]);
   const [selectedResearchId, setSelectedResearchId] = useState("");
@@ -15,6 +17,13 @@ export default function EmailGenerationPage() {
 
   const [recipientFirstName, setRecipientFirstName] = useState("");
   const [recipientJobTitle, setRecipientJobTitle] = useState("");
+  const [campaignFocus, setCampaignFocus] = useState(() => {
+    try {
+      return sessionStorage.getItem(CAMPAIGN_FOCUS_STORAGE_KEY) || "";
+    } catch {
+      return "";
+    }
+  });
   const [regenerationNote, setRegenerationNote] = useState("");
 
   const [isGenerating, setIsGenerating] = useState(false);
@@ -64,6 +73,18 @@ export default function EmailGenerationPage() {
     };
   }, []);
 
+  useEffect(() => {
+    try {
+      if (campaignFocus) {
+        sessionStorage.setItem(CAMPAIGN_FOCUS_STORAGE_KEY, campaignFocus);
+      } else {
+        sessionStorage.removeItem(CAMPAIGN_FOCUS_STORAGE_KEY);
+      }
+    } catch {
+      // Ignore sessionStorage errors
+    }
+  }, [campaignFocus]);
+
   const selectedCompany = companies.find((item) => item.id === selectedResearchId) || null;
 
   function handleSelectCompany(researchId) {
@@ -94,6 +115,7 @@ export default function EmailGenerationPage() {
         recipient_first_name: recipientFirstName.trim() || null,
         recipient_job_title: recipientJobTitle.trim() || null,
         regeneration_note: (noteOverride ?? regenerationNote).trim() || null,
+        campaign_focus: campaignFocus.trim() || null,
       });
 
       setResult(response);
@@ -141,6 +163,7 @@ export default function EmailGenerationPage() {
           company_name: result.company_name,
           recipient_first_name: recipientFirstName.trim() || null,
           recipient_job_title: recipientJobTitle.trim() || null,
+          campaign_focus: result.campaign_focus ?? (campaignFocus.trim() || null),
           subject: editableSubject.trim(),
           email_body: editableBody.trim(),
           personalization_hook: result.personalization_hook,
@@ -168,6 +191,7 @@ export default function EmailGenerationPage() {
       skip: false,
       research_id: draft.research_id,
       company_name: draft.company_name,
+      campaign_focus: draft.campaign_focus || null,
       subject: draft.subject,
       email_body: draft.email_body,
       personalization_hook: draft.personalization_hook,
@@ -279,6 +303,19 @@ export default function EmailGenerationPage() {
                 </div>
               </div>
 
+              <div className="form-field">
+                <label htmlFor="campaignFocus">Campaign focus (optional)</label>
+                <textarea
+                  id="campaignFocus"
+                  rows={2}
+                  maxLength={500}
+                  placeholder="e.g. AI solutions: chatbots, workflow automation, document processing"
+                  value={campaignFocus}
+                  onChange={(e) => setCampaignFocus(e.target.value)}
+                  disabled={isGenerating}
+                />
+              </div>
+
               {selectedCompany && (
                 <div className="selected-company-preview">
                   <div className="preview-title">
@@ -322,6 +359,11 @@ export default function EmailGenerationPage() {
             </div>
             <div className="alert alert-warning">
               <strong>Reason:</strong> {result.reason}
+              {result.campaign_focus && (
+                <div className="subtext" style={{ marginTop: "0.35rem" }}>
+                  <strong>Campaign Focus:</strong> {result.campaign_focus}
+                </div>
+              )}
             </div>
           </section>
         )}
@@ -395,6 +437,10 @@ export default function EmailGenerationPage() {
               <div className="report-section">
                 <h3>Proof Point Used</h3>
                 <p>{result.proof_point || "None used"}</p>
+              </div>
+              <div className="report-section">
+                <h3>Campaign Focus Used</h3>
+                <p>{result.campaign_focus || "None"}</p>
               </div>
             </div>
 
@@ -473,6 +519,9 @@ export default function EmailGenerationPage() {
                       <td>
                         <div className="company-name">{draft.company_name}</div>
                         <div className="subtext">{draft.selected_service || "—"}</div>
+                        {draft.campaign_focus && (
+                          <div className="subtext">Focus: {draft.campaign_focus}</div>
+                        )}
                       </td>
                       <td>{draft.subject}</td>
                       <td className="subtext">

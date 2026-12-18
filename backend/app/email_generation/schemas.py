@@ -14,8 +14,9 @@ class EmailGenerationRequest(BaseModel):
     recipient_first_name: Optional[str] = Field(default=None, max_length=100)
     recipient_job_title: Optional[str] = Field(default=None, max_length=150)
     regeneration_note: Optional[str] = Field(default=None, max_length=300)
+    campaign_focus: Optional[str] = Field(default=None, max_length=500)
 
-    @field_validator("recipient_first_name", "recipient_job_title", "regeneration_note")
+    @field_validator("recipient_first_name", "recipient_job_title", "regeneration_note", "campaign_focus")
     @classmethod
     def strip_optional_fields(cls, value: Optional[str]) -> Optional[str]:
         if value is None:
@@ -43,6 +44,7 @@ class EmailGenerationResponse(BaseModel):
     reason: Optional[str] = None
     research_id: UUID
     company_name: str
+    campaign_focus: Optional[str] = None
     prospect_business_model: Optional[str] = None
     factual_trigger: Optional[str] = None
     inferred_problem: Optional[str] = None
@@ -63,6 +65,7 @@ class EmailDraftCreateRequest(BaseModel):
     company_name: str = Field(..., min_length=1, max_length=255)
     recipient_first_name: Optional[str] = Field(default=None, max_length=100)
     recipient_job_title: Optional[str] = Field(default=None, max_length=150)
+    campaign_focus: Optional[str] = Field(default=None, max_length=500)
     subject: str = Field(..., min_length=1, max_length=512)
     email_body: str = Field(..., min_length=1)
     personalization_hook: Optional[str] = None
@@ -78,7 +81,7 @@ class EmailDraftCreateRequest(BaseModel):
             raise ValueError("Field cannot be blank.")
         return cleaned
 
-    @field_validator("recipient_first_name", "recipient_job_title")
+    @field_validator("recipient_first_name", "recipient_job_title", "campaign_focus")
     @classmethod
     def strip_optional_recipient(cls, value: Optional[str]) -> Optional[str]:
         if value is None:
@@ -120,6 +123,7 @@ class EmailDraftResponse(BaseModel):
     company_name: str
     recipient_first_name: Optional[str] = None
     recipient_job_title: Optional[str] = None
+    campaign_focus: Optional[str] = None
     subject: str
     email_body: str
     personalization_hook: Optional[str] = None

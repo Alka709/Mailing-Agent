@@ -45,6 +45,7 @@ def generate_email_for_research(
             reason="Research report contains insufficient company details to form a grounded hook.",
             research_id=research.id,
             company_name=company_name,
+            campaign_focus=request.campaign_focus,
             prospect_business_model=None,
             factual_trigger=None,
             inferred_problem=None,
@@ -66,4 +67,5 @@ def generate_email_for_research(
         recipient_first_name=request.recipient_first_name,
         recipient_job_title=request.recipient_job_title,
         regeneration_note=request.regeneration_note,
+        campaign_focus=request.campaign_focus,
     )

@@ -38,6 +38,7 @@ class EmailDraft(Base):
     company_name: Mapped[str] = mapped_column(String(255), nullable=False)
     recipient_first_name: Mapped[Optional[str]] = mapped_column(String(100), nullable=True)
     recipient_job_title: Mapped[Optional[str]] = mapped_column(String(150), nullable=True)
+    campaign_focus: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     subject: Mapped[str] = mapped_column(String(512), nullable=False)
     email_body: Mapped[str] = mapped_column(Text, nullable=False)
     personalization_hook: Mapped[Optional[str]] = mapped_column(Text, nullable=True)

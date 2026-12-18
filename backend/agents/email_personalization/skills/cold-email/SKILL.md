@@ -25,7 +25,7 @@ Load and apply these local references alongside this skill:
 - [references/frameworks.md](references/frameworks.md) — Full catalog of 13 B2B copywriting frameworks (PAS, BAB, QVC, AIDA, PPP, Star-Story-Solution, SCQ, ACCA, 3C's, Mouse Trap, Justin Michael Method, Vanilla Ice Cream, PASTOR) with examples and strict proof-citation rules.
 - [references/subject-lines.md](references/subject-lines.md) — Subject line data (2–4 words, Internal Camouflage Principle, lowercase, contextual personalization vs. first name), anti-pattern penalties, and C-suite calibration.
 - [references/follow-up-sequences.md](references/follow-up-sequences.md) — Reference guidance for future multi-touch follow-ups (3–5 touches, cadence, angle rotation, handling more steps than proof, breakup emails, phrases to avoid, seniority CTA calibration). *Note: Retained as writing knowledge only; follow-up generation and sending are out of scope until later stages.*
-- [references/benchmarks.md](references/benchmarks.md) — Reply-rate and brevity benchmarks (25–75 words, 3rd–5th grade reading level), seniority response data, Top 15 Mistakes, and cultural calibration across US, UK, DACH, and Scandinavia.
+- [references/benchmarks.md](references/benchmarks.md) — Reply-rate and brevity benchmarks (80–110 words, 3rd–5th grade reading level), seniority response data, Top 15 Mistakes, and cultural calibration across US, UK, DACH, and Scandinavia.
 - [references/outbound-plays.md](references/outbound-plays.md) — Play patterns (value-first teardown, product-led, problem-led, founder-led) to inform positioning and low-friction offers.
 
 ---
@@ -73,7 +73,7 @@ The email should read like it came from someone who understands their world and 
 
 ### Every sentence must earn its place
 
-Cold email is ruthlessly short. Target **25–75 words** (emails under 75 words earn up to 83% more replies; see [references/benchmarks.md](references/benchmarks.md)) and a **3rd–5th grade reading level**. If a sentence doesn't move the reader toward replying, cut it. The best cold emails feel like they could have been shorter, not longer.
+Cold email is concise and focused. Target **80–110 words** (see [references/benchmarks.md](references/benchmarks.md)) and a **3rd–5th grade reading level**. If a sentence doesn't move the reader toward replying, cut it. The best cold emails feel like they could have been shorter, not longer.
 
 ### Personalization must connect to the problem
 
@@ -198,7 +198,7 @@ Before presenting any generated email, verify every item:
 - **Reader-first:** Does every sentence serve the reader's problem rather than the sender's ego? Count "you/your" vs "I/we."
 - **Connected personalization (The "So What?" test):** If you delete the opening observation, does the rest still read unchanged? If yes, rewrite so the observation actually drives the problem statement.
 - **One clear, low-friction CTA:** Is there exactly one ask that can be answered in a single line?
-- **Brevity:** Is it under ~75 words (excluding signature/opt-out)?
+- **Brevity:** Is it within 80–110 words (excluding signature/opt-out)?
 - **Accuracy & grounding:** Is every company fact, recipient detail, and proof point backed by the provided inputs? Zero invented claims?
 
 ---

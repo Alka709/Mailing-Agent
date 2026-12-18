@@ -17,6 +17,7 @@ def create_draft(db: Session, payload: EmailDraftCreateRequest) -> EmailDraft:
         company_name=payload.company_name.strip()[:255],
         recipient_first_name=payload.recipient_first_name,
         recipient_job_title=payload.recipient_job_title,
+        campaign_focus=payload.campaign_focus,
         subject=payload.subject.strip()[:512],
         email_body=payload.email_body.strip(),
         personalization_hook=payload.personalization_hook,

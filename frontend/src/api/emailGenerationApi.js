@@ -23,65 +23,6 @@ export async function fetchResearchedCompanies(limit = 100) {
   return response.json();
 }
 
-export async function generateColdEmail(payload) {
-  const response = await fetch(`${API_BASE_URL}/api/email-generation/generate`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify(payload),
-  });
-  if (!response.ok) {
-    throw new Error(await parseErrorResponse(response));
-  }
-  return response.json();
-}
-
-export async function fetchEmailDrafts(limit = 100) {
-  const response = await fetch(`${API_BASE_URL}/api/email-generation/drafts?limit=${limit}`);
-  if (!response.ok) {
-    throw new Error(await parseErrorResponse(response));
-  }
-  return response.json();
-}
-
-export async function saveEmailDraft(payload) {
-  const response = await fetch(`${API_BASE_URL}/api/email-generation/drafts`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify(payload),
-  });
-  if (!response.ok) {
-    throw new Error(await parseErrorResponse(response));
-  }
-  return response.json();
-}
-
-export async function updateEmailDraft(draftId, payload) {
-  const response = await fetch(`${API_BASE_URL}/api/email-generation/drafts/${draftId}`, {
-    method: "PATCH",
-    headers: {
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify(payload),
-  });
-  if (!response.ok) {
-    throw new Error(await parseErrorResponse(response));
-  }
-  return response.json();
-}
-
-export async function deleteEmailDraft(draftId) {
-  const response = await fetch(`${API_BASE_URL}/api/email-generation/drafts/${draftId}`, {
-    method: "DELETE",
-  });
-  if (!response.ok) {
-    throw new Error(await parseErrorResponse(response));
-  }
-}
-
 export async function generateEmailSequence(payload) {
   const response = await fetch(`${API_BASE_URL}/api/email-generation/sequences/generate`, {
     method: "POST",

@@ -15,8 +15,6 @@ from app.email_generation.schemas import (
     EmailDraftCreateRequest,
     EmailDraftResponse,
     EmailDraftUpdateRequest,
-    EmailGenerationRequest,
-    EmailGenerationResponse,
     EmailSequenceResponse,
     SequenceEmailRegenerateRequest,
     SequenceEmailResponse,
@@ -25,7 +23,6 @@ from app.email_generation.schemas import (
 )
 from app.email_generation.service import (
     ResearchReportNotFoundError,
-    generate_email_for_research,
     generate_sequence_for_research,
     regenerate_single_sequence_email,
     serialize_sequence,
@@ -68,23 +65,6 @@ def list_researched_companies_for_email(
         latest_per_domain=True,
     )
     return [research_service.serialize_report_summary(report) for report in reports]
-
-
-@router.post("/generate", response_model=EmailGenerationResponse)
-def generate_cold_email(
-    payload: EmailGenerationRequest,
-    db: Session = Depends(get_db),
-    llm_client: EmailGenerationLLMClient = Depends(get_email_llm_client),
-) -> EmailGenerationResponse:
-    """Generate a personalized B2B cold email for a researched company."""
-    try:
-        return generate_email_for_research(db=db, request=payload, llm_client=llm_client)
-    except ResearchReportNotFoundError as exc:
-        raise HTTPException(status_code=404, detail=str(exc)) from exc
-    except EmailContextMissingError as exc:
-        raise HTTPException(status_code=500, detail=str(exc)) from exc
-    except LLMAPIError as exc:
-        raise HTTPException(status_code=502, detail=str(exc)) from exc
 
 
 @router.get("/drafts", response_model=list[EmailDraftResponse])

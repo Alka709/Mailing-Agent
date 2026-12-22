@@ -7,26 +7,8 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
-class EmailGenerationRequest(BaseModel):
-    """Request payload to generate a personalized cold email for a researched company."""
-
-    research_id: UUID
-    recipient_first_name: Optional[str] = Field(default=None, max_length=100)
-    recipient_job_title: Optional[str] = Field(default=None, max_length=150)
-    regeneration_note: Optional[str] = Field(default=None, max_length=300)
-    campaign_focus: Optional[str] = Field(default=None, max_length=500)
-
-    @field_validator("recipient_first_name", "recipient_job_title", "regeneration_note", "campaign_focus")
-    @classmethod
-    def strip_optional_fields(cls, value: Optional[str]) -> Optional[str]:
-        if value is None:
-            return None
-        cleaned = value.strip()
-        return cleaned or None
-
-
 class QualityCheckResult(BaseModel):
-    """Validation summary run on the generated cold email."""
+    """Validation summary run on a generated cold email."""
 
     passed: bool
     word_count: int = 0
@@ -35,27 +17,6 @@ class QualityCheckResult(BaseModel):
     no_30min_call_offer: bool = True
     no_ai_tells: bool = True
     issues: list[str] = Field(default_factory=list)
-
-
-class EmailGenerationResponse(BaseModel):
-    """Structured cold email generation result returned to the frontend."""
-
-    skip: bool
-    reason: Optional[str] = None
-    research_id: UUID
-    company_name: str
-    campaign_focus: Optional[str] = None
-    prospect_business_model: Optional[str] = None
-    factual_trigger: Optional[str] = None
-    inferred_problem: Optional[str] = None
-    why_proof_applies: Optional[str] = None
-    subject: Optional[str] = None
-    email_body: Optional[str] = None
-    personalization_hook: Optional[str] = None
-    selected_service: Optional[str] = None
-    proof_point: Optional[str] = None
-    quality_check: QualityCheckResult
-    references_used: list[str] = Field(default_factory=list)
 
 
 class EmailDraftCreateRequest(BaseModel):

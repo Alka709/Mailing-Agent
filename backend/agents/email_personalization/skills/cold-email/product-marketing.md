@@ -44,8 +44,8 @@ When a campaign focus is given, it decides which service from "What we offer" to
 One soft, one-line reply CTA, e.g. "Worth a quick chat?" or "Open to a short call?" Do not offer a 30-minute call in the first email. (Later follow-ups may mention our free 30-minute consultation with no obligation.)
 
 ## Sender details (include in every email)
-- Name: abc
-- Title: xyz
+- Name: {{sender_name}}
+- Title: {{sender_title}}
 - Company: Jaarvis Technologies, jaarvis.com.au
 - Address: Suite 1, Level 10, 10 Queens Road, Melbourne VIC 3004
 - Phone: (03) 9582 4401

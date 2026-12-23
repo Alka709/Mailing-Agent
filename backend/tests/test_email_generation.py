@@ -24,8 +24,8 @@ from app.research.models import CompanyResearch, ResearchTarget
 
 
 _VALID_SIGNATURE = (
-    "abc\n"
-    "xyz\n"
+    "{{sender_name}}\n"
+    "{{sender_title}}\n"
     "Jaarvis Technologies, jaarvis.com.au\n"
     "Suite 1, Level 10, 10 Queens Road, Melbourne VIC 3004\n"
     "(03) 9582 4401\n"
@@ -87,7 +87,7 @@ def test_quality_check_catches_30min_offer_ai_tells_and_missing_unsubscribe() ->
         subject="quick chat",
         email_body=(
             "I hope this email finds you well. Can we book a 30-minute call to leverage synergy?\n\n"
-            "abc\nxyz"
+            "{{sender_name}}\n{{sender_title}}"
         ),
     )
     qc = run_quality_check(bad_payload)
@@ -499,7 +499,7 @@ def test_quality_check_word_count_subject_and_auto_rewrite() -> None:
             "I noticed TMS Logistics is leveraging software like Cubiic. "
             "At Jaarvis Technologies, we specialize in AI that integrates seamlessly.\n\n"
             "Worth a quick chat?\n\n"
-            "abc\nxyz\nJaarvis Technologies, jaarvis.com.au\n"
+            "{{sender_name}}\n{{sender_title}}\nJaarvis Technologies, jaarvis.com.au\n"
             "Suite 1, Level 10, 10 Queens Road, Melbourne VIC 3004 | (03) 9582 4401\n"
             "If you'd rather not hear from me, reply 'unsubscribe' and I won't email again."
         ),
@@ -707,7 +707,7 @@ def test_deterministic_bans_reject_noticed_efficiency_and_software_builder_misma
             "Noticed your work on Cubiic. We specialize in fleet management and route optimisation "
             "to streamline dispatch for companies like yours.\n\n"
             "Worth a quick chat?\n\n"
-            "abc\nxyz\nJaarvis Technologies, jaarvis.com.au\n"
+            "{{sender_name}}\n{{sender_title}}\nJaarvis Technologies, jaarvis.com.au\n"
             "Suite 1, Level 10, 10 Queens Road, Melbourne VIC 3004\n"
             "(03) 9582 4401\n"
             "If you'd rather not hear from me, reply 'unsubscribe' and I won't email again."
@@ -2155,7 +2155,7 @@ def test_company_name_requirement_and_suffix_normalization() -> None:
             "Supporting automated carrier connectors across Australian 3PL deployments cuts manual dispatch "
             "and reporting overhead for busy product engineering squads during seasonal freight peaks.\n\n"
             "Jaarvis builds custom integration workflows and automated parsers alongside your core developers. Worth a quick look?\n\n"
-            "abc\nxyz\nJaarvis Technologies, jaarvis.com.au\n"
+            "{{sender_name}}\n{{sender_title}}\nJaarvis Technologies, jaarvis.com.au\n"
             "Suite 1, Level 10, 10 Queens Road, Melbourne VIC 3004\n(03) 9582 4401\n"
             "If you'd rather not hear from me, reply 'unsubscribe' and I won't email jaix again."
         ),

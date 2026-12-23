@@ -158,8 +158,8 @@ _SEQ_STOPWORDS = frozenset(
 )
 SEQUENCE_PROMPT_VERSION = "seq-v1"
 _REQUIRED_SIGNATURE_LINES = (
-    "abc\n"
-    "xyz\n"
+    "{{sender_name}}\n"
+    "{{sender_title}}\n"
     "Jaarvis Technologies, jaarvis.com.au\n"
     "Suite 1, Level 10, 10 Queens Road, Melbourne VIC 3004\n"
     "(03) 9582 4401\n"
@@ -190,7 +190,7 @@ GOOD:
   "proof_point": null,
   "why_proof_applies": null,
   "subject": "trackflow erp integrations",
-  "email_body": "Hi {{first_name}},\\n\\nWith TrackFlow supporting both 3PL warehousing and eCommerce fulfillment, a few ideas came to mind:\\n\\n- Carrier and marketplace connectors: more integrations on TrackFlow so new accounts go live faster.\\n- Client reporting: live stock and order views for 3PL clients, without support tickets.\\n- Extra engineering capacity: developers who clear integration tickets so your core team stays on the roadmap.\\n\\nJaarvis builds software, mobile and web products, AI features and cloud/DevOps, and we plug in as an extension of your team.\\n\\nWould a quick call next week be useful? Let me know which day suits you.\\n\\nabc\\nxyz\\nJaarvis Technologies, jaarvis.com.au\\nSuite 1, Level 10, 10 Queens Road, Melbourne VIC 3004\\n(03) 9582 4401\\nIf you'd rather not hear from me, reply 'unsubscribe' and I won't email again.",
+  "email_body": "Hi {{first_name}},\\n\\nWith TrackFlow supporting both 3PL warehousing and eCommerce fulfillment, a few ideas came to mind:\\n\\n- Carrier and marketplace connectors: more integrations on TrackFlow so new accounts go live faster.\\n- Client reporting: live stock and order views for 3PL clients, without support tickets.\\n- Extra engineering capacity: developers who clear integration tickets so your core team stays on the roadmap.\\n\\nJaarvis builds software, mobile and web products, AI features and cloud/DevOps, and we plug in as an extension of your team.\\n\\nWould a quick call next week be useful? Let me know which day suits you.\\n\\n{{sender_name}}\\n{{sender_title}}\\nJaarvis Technologies, jaarvis.com.au\\nSuite 1, Level 10, 10 Queens Road, Melbourne VIC 3004\\n(03) 9582 4401\\nIf you'd rather not hear from me, reply 'unsubscribe' and I won't email again.",
   "quality_issues": []
 }
 
@@ -209,7 +209,7 @@ GOOD:
   "proof_point": null,
   "why_proof_applies": null,
   "subject": "ci and agent bandwidth",
-  "email_body": "Hi {{first_name}},\\n\\nWith cloud coding agents rolling out while your CI pipelines are being reworked, a few ideas came to mind:\\n\\n- Pipeline ownership: a DevOps engineer to run the CI rework so senior engineers stay on product.\\n- Agent guardrails: automated review and test gates on agent-written code before it merges.\\n- Embedded AI engineers: vetted developers who join existing squads without a long hiring cycle.\\n\\nJaarvis builds software, mobile and web products, AI features and cloud/DevOps, and we plug in as an extension of your team.\\n\\nWould a quick call next week be useful? Let me know which day suits you.\\n\\nabc\\nxyz\\nJaarvis Technologies, jaarvis.com.au\\nSuite 1, Level 10, 10 Queens Road, Melbourne VIC 3004\\n(03) 9582 4401\\nIf you'd rather not hear from me, reply 'unsubscribe' and I won't email again.",
+  "email_body": "Hi {{first_name}},\\n\\nWith cloud coding agents rolling out while your CI pipelines are being reworked, a few ideas came to mind:\\n\\n- Pipeline ownership: a DevOps engineer to run the CI rework so senior engineers stay on product.\\n- Agent guardrails: automated review and test gates on agent-written code before it merges.\\n- Embedded AI engineers: vetted developers who join existing squads without a long hiring cycle.\\n\\nJaarvis builds software, mobile and web products, AI features and cloud/DevOps, and we plug in as an extension of your team.\\n\\nWould a quick call next week be useful? Let me know which day suits you.\\n\\n{{sender_name}}\\n{{sender_title}}\\nJaarvis Technologies, jaarvis.com.au\\nSuite 1, Level 10, 10 Queens Road, Melbourne VIC 3004\\n(03) 9582 4401\\nIf you'd rather not hear from me, reply 'unsubscribe' and I won't email again.",
   "quality_issues": []
 }
 
@@ -224,7 +224,7 @@ GOOD:
   "proof_point": "Workforce management system for a last-mile delivery company.",
   "why_proof_applies": "Prospect is a freight operator expanding delivery routes, matching our last-mile workforce management work.",
   "subject": "melbourne sydney dispatch",
-  "email_body": "Hi {{first_name}},\\n\\nWith freight runs expanding between your Melbourne and Sydney hubs, a few ideas came to mind:\\n\\n- Automated rostering: replace manual driver scheduling as cross-state runs add complexity.\\n- Connected dispatch: link dispatch, tracking and hub systems so handoffs stop relying on calls and spreadsheets.\\n- Role-based dashboards: prioritised views for dispatchers, hub managers and leadership.\\n\\nWe built a workforce management system for a last-mile delivery company, and we plug in as an extension of your team.\\n\\nWould a quick call next week be useful? Let me know which day suits you.\\n\\nabc\\nxyz\\nJaarvis Technologies, jaarvis.com.au\\nSuite 1, Level 10, 10 Queens Road, Melbourne VIC 3004\\n(03) 9582 4401\\nIf you'd rather not hear from me, reply 'unsubscribe' and I won't email again.",
+  "email_body": "Hi {{first_name}},\\n\\nWith freight runs expanding between your Melbourne and Sydney hubs, a few ideas came to mind:\\n\\n- Automated rostering: replace manual driver scheduling as cross-state runs add complexity.\\n- Connected dispatch: link dispatch, tracking and hub systems so handoffs stop relying on calls and spreadsheets.\\n- Role-based dashboards: prioritised views for dispatchers, hub managers and leadership.\\n\\nWe built a workforce management system for a last-mile delivery company, and we plug in as an extension of your team.\\n\\nWould a quick call next week be useful? Let me know which day suits you.\\n\\n{{sender_name}}\\n{{sender_title}}\\nJaarvis Technologies, jaarvis.com.au\\nSuite 1, Level 10, 10 Queens Road, Melbourne VIC 3004\\n(03) 9582 4401\\nIf you'd rather not hear from me, reply 'unsubscribe' and I won't email again.",
   "quality_issues": []
 }
 
@@ -245,13 +245,13 @@ GOOD:
   "proof_point": null,
   "why_proof_applies": null,
   "subject": "dispatch hub integrations",
-  "email_body": "Hi {{first_name}},\\n\\nWith Dispatch Hub now live alongside your new Brisbane depot, a few ideas came to mind:\\n\\n- More connectors: marketplace and accounting integrations beyond Shopify and MYOB, so new customers onboard faster.\\n- Depot-level reporting: Dispatch Hub views comparing volumes and turnaround across depots.\\n- Extra engineering capacity: developers who take the Dispatch Hub roadmap while your team runs operations.\\n\\nJaarvis builds software, mobile and web products, AI features and cloud/DevOps, and we plug in as an extension of your team.\\n\\nWould a quick call next week be useful? Let me know which day suits you.\\n\\nabc\\nxyz\\nJaarvis Technologies, jaarvis.com.au\\nSuite 1, Level 10, 10 Queens Road, Melbourne VIC 3004\\n(03) 9582 4401\\nIf you'd rather not hear from me, reply 'unsubscribe' and I won't email again.",
+  "email_body": "Hi {{first_name}},\\n\\nWith Dispatch Hub now live alongside your new Brisbane depot, a few ideas came to mind:\\n\\n- More connectors: marketplace and accounting integrations beyond Shopify and MYOB, so new customers onboard faster.\\n- Depot-level reporting: Dispatch Hub views comparing volumes and turnaround across depots.\\n- Extra engineering capacity: developers who take the Dispatch Hub roadmap while your team runs operations.\\n\\nJaarvis builds software, mobile and web products, AI features and cloud/DevOps, and we plug in as an extension of your team.\\n\\nWould a quick call next week be useful? Let me know which day suits you.\\n\\n{{sender_name}}\\n{{sender_title}}\\nJaarvis Technologies, jaarvis.com.au\\nSuite 1, Level 10, 10 Queens Road, Melbourne VIC 3004\\n(03) 9582 4401\\nIf you'd rather not hear from me, reply 'unsubscribe' and I won't email again.",
   "quality_issues": []
 }"""
 
 SEQUENCE_FEW_SHOT_EXAMPLES_BLOCK = """#### Example 5 — Sequence Follow-Up & Breakup (Fictional companies; BAD vs GOOD)
 BAD follow-up (rejected):
-{"step_number": 2, "email_type": "follow-up", "subject": "checking in", "email_body": "Hi {{first_name}},\\n\\nJust checking in to see if you saw my last email about Northwind Freight's fleet scheduling and ERP connectors. Bumping this up in case you're free for a chat.\\n\\nabc\\n..."}
+{"step_number": 2, "email_type": "follow-up", "subject": "checking in", "email_body": "Hi {{first_name}},\\n\\nJust checking in to see if you saw my last email about Northwind Freight's fleet scheduling and ERP connectors. Bumping this up in case you're free for a chat.\\n\\n{{sender_name}}\\n..."}
 Why BAD: uses banned phrases ("just checking in", "bumping this up"), repeats Step 1's exact pitch, adds zero new insight or angle.
 
 GOOD follow-up (40-70 words, no bullets, conditional phrasing, 3-day gap):
@@ -261,7 +261,7 @@ GOOD follow-up (40-70 words, no bullets, conditional phrasing, 3-day gap):
   "subject": "carrier onboarding lag",
   "personalization_angle": "Offering dedicated EDI/CSV connector capacity if retail shipper integrations pull core engineers off the TrackFlow portal",
   "selected_service": "Dedicated API and EDI onboarding integration engineering",
-  "email_body": "Hi {{first_name}},\\n\\nIf retail shippers on TrackFlow ask for custom EDI or warehouse connectors before go-live, those integration builds can pull your core engineers off roadmap priorities.\\n\\nJaarvis developers can take customer-specific connector work off your team's plate. Open to a brief 30-minute consultation if connector capacity would help?\\n\\nabc\\nxyz\\nJaarvis Technologies, jaarvis.com.au\\nSuite 1, Level 10, 10 Queens Road, Melbourne VIC 3004\\n(03) 9582 4401\\nIf you'd rather not hear from me, reply 'unsubscribe' and I won't email again."
+  "email_body": "Hi {{first_name}},\\n\\nIf retail shippers on TrackFlow ask for custom EDI or warehouse connectors before go-live, those integration builds can pull your core engineers off roadmap priorities.\\n\\nJaarvis developers can take customer-specific connector work off your team's plate. Open to a brief 30-minute consultation if connector capacity would help?\\n\\n{{sender_name}}\\n{{sender_title}}\\nJaarvis Technologies, jaarvis.com.au\\nSuite 1, Level 10, 10 Queens Road, Melbourne VIC 3004\\n(03) 9582 4401\\nIf you'd rather not hear from me, reply 'unsubscribe' and I won't email again."
 }
 
 GOOD breakup (30-60 words, clearly final, low-pressure CTA):
@@ -271,7 +271,7 @@ GOOD breakup (30-60 words, clearly final, low-pressure CTA):
   "subject": "re: freight integration",
   "personalization_angle": "Closing the loop respectfully while leaving the door open for peak-season integration support",
   "selected_service": "On-demand software and integration team augmentation",
-  "email_body": "Hi {{first_name}},\\n\\nSince timing rarely lines up on the first note, I'll step back here and won't crowd your inbox again.\\n\\nIf shipping volume later triggers an integration or engineering backlog at Harbourline Freight, feel free to reply and we can reconnect then. Wishing your ops team a strong quarter.\\n\\nabc\\nxyz\\nJaarvis Technologies, jaarvis.com.au\\nSuite 1, Level 10, 10 Queens Road, Melbourne VIC 3004\\n(03) 9582 4401\\nIf you'd rather not hear from me, reply 'unsubscribe' and I won't email again."
+  "email_body": "Hi {{first_name}},\\n\\nSince timing rarely lines up on the first note, I'll step back here and won't crowd your inbox again.\\n\\nIf shipping volume later triggers an integration or engineering backlog at Harbourline Freight, feel free to reply and we can reconnect then. Wishing your ops team a strong quarter.\\n\\n{{sender_name}}\\n{{sender_title}}\\nJaarvis Technologies, jaarvis.com.au\\nSuite 1, Level 10, 10 Queens Road, Melbourne VIC 3004\\n(03) 9582 4401\\nIf you'd rather not hear from me, reply 'unsubscribe' and I won't email again."
 }"""
 
 class _LLMGenerationPayload(BaseModel):
@@ -807,7 +807,7 @@ def _is_signature_line(line: str) -> bool:
     if not stripped:
         return False
     return (
-        lowered in ("abc", "xyz", "best,", "thanks,", "regards,")
+        lowered in ("{{sender_name}}", "{{sender_title}}", "best,", "thanks,", "regards,")
         or lowered.startswith("name:")
         or lowered.startswith("jaarvis technologies")
         or lowered.startswith("suite 1, level 10")
@@ -889,8 +889,8 @@ def run_quality_check(
             issues.append("company name missing")
 
     has_sender_details = (
-        bool(re.search(r"(?m)^abc\s*$", lowered_body))
-        and bool(re.search(r"(?m)^xyz\s*$", lowered_body))
+        bool(re.search(r"(?m)^\{\{sender_name\}\}\s*$", lowered_body))
+        and bool(re.search(r"(?m)^\{\{sender_title\}\}\s*$", lowered_body))
         and "jaarvis technologies" in lowered_body
         and "10 queens road" in lowered_body
         and "melbourne" in lowered_body

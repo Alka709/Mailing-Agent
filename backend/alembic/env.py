@@ -10,6 +10,7 @@ from app.database import Base
 from app import models  # noqa: F401  Ensure Lead Discovery ORM models are registered
 from app.research import models as research_models  # noqa: F401  Ensure Research Agent ORM models are registered
 from app.email_generation import models as email_models  # noqa: F401  Ensure Email Generation ORM models are registered
+from app.sales_signals import models as sales_signals_models  # noqa: F401  Ensure Sales Signals ORM models are registered
 
 config = context.config
 

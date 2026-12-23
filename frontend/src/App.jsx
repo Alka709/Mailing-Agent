@@ -2,9 +2,11 @@ import { useState } from "react";
 import LeadDiscoveryPage from "./components/LeadDiscoveryPage";
 import ResearchAgentPage from "./components/research/ResearchAgentPage";
 import EmailGenerationPage from "./components/email/EmailGenerationPage";
+import SalesSignalsPage from "./components/signals/SalesSignalsPage";
 
 const NAV_ITEMS = [
   { id: "discovery", label: "Lead Discovery" },
+  { id: "signals", label: "Sales Signals" },
   { id: "research", label: "Research Agent" },
   { id: "email", label: "Email Generation" },
 ];
@@ -38,6 +40,8 @@ export default function App() {
         <div className="app-shell">
           {activePage === "discovery" ? (
             <LeadDiscoveryPage />
+          ) : activePage === "signals" ? (
+            <SalesSignalsPage />
           ) : activePage === "research" ? (
             <ResearchAgentPage />
           ) : (

@@ -1,6 +1,11 @@
-# Jarvis — Lead Discovery Module
+# Jarvis — Outbound Suite
 
-Structured B2B lead discovery module built with **FastAPI**, **SQLAlchemy**, **Alembic**, **Supabase PostgreSQL**, and **React + Vite**, powered by Apollo.io's Company Search API (`POST /api/v1/mixed_companies/search`).
+B2B outbound suite built with **FastAPI**, **SQLAlchemy**, **Alembic**, **Supabase PostgreSQL**, and **React + Vite**, covering four modules:
+
+- **Lead Discovery** (Apollo Company Search + Hunter.io Contact Discovery)
+- **Sales Signals** (Crustdata company/signal discovery, caching, scoring, CSV export, and confirmed contact email reveal)
+- **Research Agent** (Firecrawl + Tavily + switchable OpenAI/Gemini company research reports)
+- **Email Generation** (grounded 3–5 step outreach sequences using research reports, `product-marketing.md`, and local cold-email skill files)
 
 ## Project Structure
 
@@ -14,21 +19,27 @@ Structured B2B lead discovery module built with **FastAPI**, **SQLAlchemy**, **A
 │   ├── requirements.txt
 │   ├── alembic/
 │   │   ├── env.py
-│   │   ├── script.py.mako
 │   │   └── versions/
-│   │       └── 0001_initial_lead_discovery_tables.py
+│   │       ├── 0001_initial_lead_discovery_tables.py
+│   │       ├── 0002_research_agent_tables.py
+│   │       ├── 0003_contact_discovery_tables.py
+│   │       ├── 0004_email_drafts_table.py
+│   │       ├── 0005_email_draft_campaign_focus.py
+│   │       ├── 0006_email_sequences_tables.py
+│   │       └── 0007_sales_signals_tables.py
+│   ├── agents/email_personalization/
 │   ├── app/
 │   │   ├── config.py
 │   │   ├── database.py
 │   │   ├── main.py
 │   │   ├── models.py
 │   │   ├── schemas.py
-│   │   ├── repositories/lead_repository.py
-│   │   ├── routers/discovery.py
-│   │   └── services/
-│   │       ├── apollo_client.py
-│   │       ├── data_processor.py
-│   │       └── discovery_service.py
+│   │   ├── repositories/
+│   │   ├── routers/
+│   │   ├── services/
+│   │   ├── sales_signals/
+│   │   ├── research/
+│   │   └── email_generation/
 │   └── tests/
 └── frontend/
     ├── index.html
@@ -38,19 +49,20 @@ Structured B2B lead discovery module built with **FastAPI**, **SQLAlchemy**, **A
         ├── App.jsx
         ├── App.css
         ├── main.jsx
-        ├── api/discoveryApi.js
+        ├── api/
         └── components/
-            ├── CompaniesTable.jsx
-            ├── DiscoveryForm.jsx
-            └── SearchSummary.jsx
+            ├── LeadDiscoveryPage.jsx
+            ├── signals/SalesSignalsPage.jsx
+            ├── research/ResearchAgentPage.jsx
+            └── email/EmailGenerationPage.jsx
 ```
 
 ## Prerequisites
 
 - Python 3.11+
 - Node.js 20+ and npm
-- Apollo.io API key
-- Supabase PostgreSQL connection string
+- Supabase PostgreSQL connection string (`DATABASE_URL`)
+- API keys for the modules you run: Apollo, Hunter, Crustdata, Tavily, Firecrawl, and OpenAI or Gemini
 
 ## Backend Setup
 
@@ -68,15 +80,21 @@ Structured B2B lead discovery module built with **FastAPI**, **SQLAlchemy**, **A
    pip install -r requirements.txt
    ```
 
-3. Configure environment variables in `backend/.env` (copy from `backend/.env.example`):
+3. Configure environment variables in `backend/.env` (see [backend/.env.example](backend/.env.example)):
 
    ```env
    APOLLO_API_KEY=your_apollo_api_key_here
+   HUNTER_API_KEY=your_hunter_api_key_here
+   LLM_PROVIDER=openai
    OPENAI_API_KEY=your_openai_api_key_here
+   OPENAI_MODEL=gpt-4o-mini
+   GEMINI_API_KEY=your_gemini_api_key_here
+   GEMINI_MODEL=gemini-2.5-flash
+   TAVILY_API_KEY=your_tavily_api_key_here
+   FIRECRAWL_API_KEY=your_firecrawl_api_key_here
+   CRUSTDATA_API_KEY=
    DATABASE_URL=postgresql://postgres:your_password@db.your-project-ref.supabase.co:5432/postgres?sslmode=require
    ```
-
-   > `OPENAI_API_KEY` is reserved for future Jarvis agents and is not required for Lead Discovery.
 
 4. Run Alembic database migrations against Supabase PostgreSQL:
 

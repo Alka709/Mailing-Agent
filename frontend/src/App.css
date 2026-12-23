@@ -777,3 +777,9 @@ tbody tr:hover {
   margin: 0.25rem 0 0;
   color: #1e40af;
 }
+
+.chip-selected {
+  background-color: #dbeafe;
+  border-color: #2563eb;
+  color: #1d4ed8;
+}

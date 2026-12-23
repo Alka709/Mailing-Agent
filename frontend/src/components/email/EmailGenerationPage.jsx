@@ -44,6 +44,10 @@ export default function EmailGenerationPage() {
     }
   });
   const [regenerationNote, setRegenerationNote] = useState("");
+  const [jaarvisService, setJaarvisService] = useState("");
+  const [primaryProblem, setPrimaryProblem] = useState("");
+  const [differentiator, setDifferentiator] = useState("");
+  const [includeCaseStudy, setIncludeCaseStudy] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
 
   const [isGeneratingSequence, setIsGeneratingSequence] = useState(false);
@@ -153,6 +157,10 @@ export default function EmailGenerationPage() {
         recipient_job_title: recipientJobTitle.trim() || null,
         campaign_focus: campaignFocus.trim() || null,
         regeneration_note: regenerationNote.trim() || null,
+        jaarvis_service: jaarvisService.trim() || null,
+        primary_problem: primaryProblem.trim() || null,
+        differentiator: differentiator.trim() || null,
+        include_case_study: includeCaseStudy,
       });
       setSequenceResult(response);
       if (!response.skip) {
@@ -220,6 +228,10 @@ export default function EmailGenerationPage() {
       const updatedSeq = await regenerateSequenceEmail(sequenceResult.sequence_id, emailItem.id, {
         version: emailItem.version,
         regeneration_note: regenerationNote.trim() || null,
+        jaarvis_service: jaarvisService.trim() || null,
+        primary_problem: primaryProblem.trim() || null,
+        differentiator: differentiator.trim() || null,
+        include_case_study: includeCaseStudy,
       });
       setSequenceResult(updatedSeq);
       const regeneratedRow = (updatedSeq.emails || []).find((row) => row.id === emailItem.id);
@@ -362,6 +374,67 @@ export default function EmailGenerationPage() {
                   onChange={(e) => setRegenerationNote(e.target.value)}
                   disabled={isGeneratingSequence}
                 />
+              </div>
+
+              <div className="optional-details-section">
+                <h3>Optional details</h3>
+
+                <div className="form-field">
+                  <label htmlFor="jaarvisService">Jaarvis service / product</label>
+                  <input
+                    id="jaarvisService"
+                    type="text"
+                    maxLength={500}
+                    placeholder="e.g. mobile app development, Staff augmentation"
+                    value={jaarvisService}
+                    onChange={(e) => setJaarvisService(e.target.value)}
+                    disabled={isGeneratingSequence}
+                  />
+                </div>
+
+                <div className="form-field">
+                  <label htmlFor="primaryProblem">Primary problem to solve</label>
+                  <textarea
+                    id="primaryProblem"
+                    rows={2}
+                    maxLength={1000}
+                    placeholder="e.g. Hiring developers is slowing product releases"
+                    value={primaryProblem}
+                    onChange={(e) => setPrimaryProblem(e.target.value)}
+                    disabled={isGeneratingSequence}
+                  />
+                </div>
+
+                <div className="form-field">
+                  <label htmlFor="differentiator">Differentiator</label>
+                  <textarea
+                    id="differentiator"
+                    rows={2}
+                    maxLength={1000}
+                    placeholder="e.g. Vetted developers who can start quickly"
+                    value={differentiator}
+                    onChange={(e) => setDifferentiator(e.target.value)}
+                    disabled={isGeneratingSequence}
+                  />
+                </div>
+
+                <div className="form-field">
+                  <label className="checkbox-field" htmlFor="includeCaseStudy">
+                    <input
+                      id="includeCaseStudy"
+                      type="checkbox"
+                      checked={includeCaseStudy}
+                      onChange={(e) => setIncludeCaseStudy(e.target.checked)}
+                      disabled={isGeneratingSequence}
+                    />
+                    <span>Include case study</span>
+                  </label>
+                  {includeCaseStudy && (
+                    <p className="subtext helper-note">
+                      Remember to attach the case study before sending.
+                    </p>
+                  )}
+                </div>
               </div>
 
               {selectedCompany && (

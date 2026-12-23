@@ -122,6 +122,10 @@ def generate_sequence_for_research(
         recipient_job_title=request.recipient_job_title,
         regeneration_note=request.regeneration_note,
         campaign_focus=request.campaign_focus,
+        jaarvis_service=request.jaarvis_service,
+        primary_problem=request.primary_problem,
+        differentiator=request.differentiator,
+        include_case_study=request.include_case_study,
     )
 
     if generated.skip:
@@ -195,6 +199,10 @@ def regenerate_single_sequence_email(
         target_step=target_step,
         full_sequence_steps=full_steps,
         regeneration_note=request.regeneration_note,
+        jaarvis_service=request.jaarvis_service,
+        primary_problem=request.primary_problem,
+        differentiator=request.differentiator,
+        include_case_study=request.include_case_study,
     )
 
     updated_sequence = email_repository.apply_regenerated_sequence_email(

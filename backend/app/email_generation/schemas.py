@@ -138,8 +138,20 @@ class SequenceGenerationRequest(BaseModel):
     recipient_job_title: Optional[str] = Field(default=None, max_length=150)
     campaign_focus: Optional[str] = Field(default=None, max_length=500)
     regeneration_note: Optional[str] = Field(default=None, max_length=300)
+    jaarvis_service: Optional[str] = Field(default=None, max_length=500)
+    primary_problem: Optional[str] = Field(default=None, max_length=1000)
+    differentiator: Optional[str] = Field(default=None, max_length=1000)
+    include_case_study: bool = False
 
-    @field_validator("recipient_first_name", "recipient_job_title", "campaign_focus", "regeneration_note")
+    @field_validator(
+        "recipient_first_name",
+        "recipient_job_title",
+        "campaign_focus",
+        "regeneration_note",
+        "jaarvis_service",
+        "primary_problem",
+        "differentiator",
+    )
     @classmethod
     def strip_optional_fields(cls, value: Optional[str]) -> Optional[str]:
         if value is None:
@@ -187,8 +199,17 @@ class SequenceEmailRegenerateRequest(BaseModel):
 
     version: int = Field(..., ge=1)
     regeneration_note: Optional[str] = Field(default=None, max_length=300)
+    jaarvis_service: Optional[str] = Field(default=None, max_length=500)
+    primary_problem: Optional[str] = Field(default=None, max_length=1000)
+    differentiator: Optional[str] = Field(default=None, max_length=1000)
+    include_case_study: bool = False
 
-    @field_validator("regeneration_note")
+    @field_validator(
+        "regeneration_note",
+        "jaarvis_service",
+        "primary_problem",
+        "differentiator",
+    )
     @classmethod
     def strip_note(cls, value: Optional[str]) -> Optional[str]:
         if value is None:
